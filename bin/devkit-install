@@ -25,7 +25,7 @@
 #   $HOME/.cursor/hooks.json                       sessionStart → devkit-update --if-stale;
 #                                                  preToolUse coder/comment gates + beforeSubmitPrompt feedback
 #   $HOME/.agents/skills/<skill-name>/             symlinks to core skills for Antigravity (agy)
-#   $HOME/.agents/rules/devkit-skill-policy.md     alwaysApply managed skill-selection policy for agy
+#   $HOME/.gemini/config/rules/devkit-skill-policy.md  always_on managed skill-selection policy for agy
 #
 # The global clone is the single source of truth. devkit-install runs from the
 # clone it lives in; if that is not the canonical location it bootstraps a clone
@@ -136,8 +136,10 @@ CURSOR_RULES_DEST="$CURSOR_DIR/rules"
 CURSOR_SKILL_POLICY_RULE="$CURSOR_RULES_DEST/devkit-skill-policy.mdc"
 AGY_DIR="${AGY_HOME:-$HOME/.agents}"
 AGY_SKILLS_DEST="$AGY_DIR/skills"
-AGY_RULES_DEST="$AGY_DIR/rules"
+AGY_CONFIG_DIR="${AGY_CONFIG_HOME:-$HOME/.gemini/config}"
+AGY_RULES_DEST="$AGY_CONFIG_DIR/rules"
 AGY_SKILL_POLICY_RULE="$AGY_RULES_DEST/devkit-skill-policy.md"
+AGY_LEGACY_SKILL_POLICY_RULE="$AGY_DIR/rules/devkit-skill-policy.md"
 mkdir -p "$SKILLS_DEST" "$CODEX_SKILLS_DEST" "$CURSOR_SKILLS_DEST" "$AGY_SKILLS_DEST" "$AGY_RULES_DEST"
 
 # --- Symlink every core skill globally (universal + the devkit router) ---
@@ -391,20 +393,28 @@ fi
 echo "    Guidance: ~/.cursor/rules/devkit-skill-policy.mdc (managed alwaysApply skill policy)"
 
 mkdir -p "$AGY_RULES_DEST"
-if [ -f "$AGY_SKILL_POLICY_RULE" ] && ! grep -qF '# devkit skill policy' "$AGY_SKILL_POLICY_RULE"; then
+if [ -L "$AGY_SKILL_POLICY_RULE" ] \
+  || { [ -f "$AGY_SKILL_POLICY_RULE" ] && ! grep -Fxq '# devkit skill policy' "$AGY_SKILL_POLICY_RULE"; }; then
   echo "    NOTICE: kept your own $AGY_SKILL_POLICY_RULE — devkit did not overwrite it."
 else
   {
     printf '%s\n' '---'
+    printf '%s\n' 'trigger: always_on'
     printf '%s\n' 'description: "devkit skill selection policy"'
-    printf '%s\n' 'alwaysApply: true'
     printf '%s\n' '---'
     printf '\n'
     printf '%s\n' '# devkit skill policy'
     printf '\n'
     printf '%s\n' "$skill_policy"
   } > "$AGY_SKILL_POLICY_RULE"
-  echo "    Guidance: ~/.agents/rules/devkit-skill-policy.md (managed alwaysApply skill policy)"
+  echo "    Guidance: ~/.gemini/config/rules/devkit-skill-policy.md (managed always_on skill policy)"
+fi
+if [ "$AGY_LEGACY_SKILL_POLICY_RULE" != "$AGY_SKILL_POLICY_RULE" ] \
+  && [ ! -L "$AGY_LEGACY_SKILL_POLICY_RULE" ] \
+  && [ -f "$AGY_LEGACY_SKILL_POLICY_RULE" ] \
+  && grep -Fxq '# devkit skill policy' "$AGY_LEGACY_SKILL_POLICY_RULE" \
+  && grep -Fxq 'alwaysApply: true' "$AGY_LEGACY_SKILL_POLICY_RULE"; then
+  rm -f "$AGY_LEGACY_SKILL_POLICY_RULE"
 fi
 
 # Managed hooks are matched by script name rather than by absolute path, so relocating

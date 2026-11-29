@@ -7,11 +7,13 @@ The Antigravity adapter translates the resolved devkit plugin set into native Go
 | Path | Description |
 |------|-------------|
 | `.agents/skills/<skill-name>/` | Symlinks to resolved stack (non-core) skills, discovered natively by Antigravity |
-| `.agents/rules/devkit-<plugin>.md` | Compact conduct-index rules per resolved plugin (`alwaysApply: true`) |
+| `.agents/rules/devkit-<plugin>.md` | Compact conduct-index rules per resolved plugin (`trigger: always_on`) |
 | `.agents/mcp_config.json` | Project MCP servers with per-project isolation |
 | `.agents/hooks.json` | Merged lifecycle hooks translated to Antigravity format (gates + feedback) |
 
-Core skills are installed globally into `~/.agents/skills/<skill-name>` by `bin/devkit-install`.
+`bin/devkit-install` links core skills under `~/.agents/skills/` and writes the global skill-selection rule to
+`~/.gemini/config/rules/devkit-skill-policy.md` with `trigger: always_on`. It removes the legacy devkit-managed
+policy from `~/.agents/rules/` and preserves user-authored policies and symlinks. [Antigravity rules](https://antigravity.google/docs/rules/)
 
 ## Usage
 

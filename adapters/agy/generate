@@ -138,13 +138,13 @@ while IFS= read -r name; do
   if [ "$has_conduct" = "true" ]; then
     conduct_rel="$rel_plugin/conduct"
     conduct_abs="$plugin_dir/conduct"
-    desc=$(echo "$plugin_data" | jq -r '.description')
+    rule_description=$(jq -r --arg name "$name" '"\($name): \(.description)" | @json' <<< "$plugin_data")
 
     rule_file="$rules_dir/${name}.md"
     {
       echo "---"
-      echo "description: \"$name: $desc\""
-      echo "alwaysApply: true"
+      echo "trigger: always_on"
+      printf 'description: %s\n' "$rule_description"
       echo "---"
       echo ""
       echo "# $name"

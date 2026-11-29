@@ -24,7 +24,8 @@ git -C "$PROJECT" init -q
 mkdir -p "$CLONE/plugins/fixture/custom-skills/real" "$CLONE/plugins/fixture/custom-skills/empty"
 printf -- '---\nname: devkit-fixture-real\ndescription: fixture\n---\n\nbody\n' \
   > "$CLONE/plugins/fixture/custom-skills/real/SKILL.md"
-jq -n '{name:"devkit-fixture", version:"1.0.0", description:"fixture plugin",
+fixture_description='Fixture "quoted" \ path'
+jq -n --arg description "$fixture_description" '{name:"devkit-fixture", version:"1.0.0", description:$description,
         layer:"stack", defaultEnabled:false, dependencies:[],
         paths:{skills:"./custom-skills", conduct:"./conduct"}}' > "$CLONE/plugins/fixture/plugin.json"
 mkdir -p "$CLONE/plugins/fixture/conduct"
@@ -50,7 +51,11 @@ rules_dir="$PROJECT/.agents/rules"
 [ -d "$rules_dir" ] || fail ".agents/rules directory missing"
 [ -f "$rules_dir/devkit-core.md" ] || fail "devkit-core.md rule missing"
 [ -f "$rules_dir/devkit-fixture.md" ] || fail "devkit-fixture.md rule missing"
-grep -Fq 'alwaysApply: true' "$rules_dir/devkit-core.md" || fail "devkit-core.md missing alwaysApply"
+grep -Fq 'trigger: always_on' "$rules_dir/devkit-core.md" || fail "devkit-core.md missing trigger: always_on"
+! grep -Fq 'alwaysApply: true' "$rules_dir/devkit-core.md" || fail "devkit-core.md must not emit Cursor alwaysApply"
+rule_description=$(sed -n 's/^description: //p' "$rules_dir/devkit-fixture.md")
+jq -e --arg expected "devkit-fixture: $fixture_description" '. == $expected' <<< "$rule_description" >/dev/null \
+  || fail "rule description did not preserve YAML-sensitive characters"
 grep -Fq 'overview.md' "$rules_dir/devkit-fixture.md" || fail "devkit-fixture.md missing conduct link"
 
 # --- MCP config in .agents/mcp_config.json ---
@@ -89,5 +94,36 @@ if run_adapter agy > "$out" 2>&1; then
   fail "agy adapter should have failed on non-symlink collision"
 fi
 grep -Fq 'occupied by a non-symlink' "$out" || fail "wrong error message for collision: $(cat "$out")"
+
+# --- Global devkit-install: ~/.gemini/config/rules with trigger: always_on ---
+INSTALL_HOME="$TMP_DIR/install-home"
+unset AGY_HOME AGY_CONFIG_HOME CODEX_HOME CURSOR_HOME GROK_HOME
+mkdir -p "$INSTALL_HOME/.agents/rules" "$INSTALL_HOME/.claude" "$INSTALL_HOME/.codex" "$INSTALL_HOME/.cursor"
+printf '%s\n' '---' 'description: "devkit skill selection policy"' 'alwaysApply: true' '---' '' '# devkit skill policy' > "$INSTALL_HOME/.agents/rules/devkit-skill-policy.md"
+printf '%s\n' '# user note' > "$INSTALL_HOME/.agents/rules/user-note.md"
+
+HOME="$INSTALL_HOME" DEVKIT_HOME_DIR="$CLONE" bash "$CLONE/bin/devkit-install" > "$out" 2>&1 \
+  || fail "devkit-install failed: $(tail -5 "$out")"
+
+global_policy="$INSTALL_HOME/.gemini/config/rules/devkit-skill-policy.md"
+[ -f "$global_policy" ] || fail "global agy rule missing at ~/.gemini/config/rules/devkit-skill-policy.md"
+grep -Fq 'trigger: always_on' "$global_policy" || fail "global agy rule missing trigger: always_on"
+! grep -Fq 'alwaysApply: true' "$global_policy" || fail "global agy rule must not emit alwaysApply: true"
+[ ! -f "$INSTALL_HOME/.agents/rules/devkit-skill-policy.md" ] || fail "legacy devkit-managed ~/.agents/rules/devkit-skill-policy.md was not removed"
+[ -f "$INSTALL_HOME/.agents/rules/user-note.md" ] || fail "user file in ~/.agents/rules was removed"
+
+custom_policy="$INSTALL_HOME/agy-custom-policy.md"
+printf '%s\n' '---' 'trigger: always_on' '---' '' '# devkit skill policy' 'User override' > "$custom_policy"
+rm -f "$global_policy"
+ln -s "$custom_policy" "$global_policy"
+legacy_policy="$INSTALL_HOME/.agents/rules/devkit-skill-policy.md"
+linked_legacy_policy="$INSTALL_HOME/agy-legacy-policy.md"
+printf '%s\n' '---' 'alwaysApply: true' '---' '' '# devkit skill policy' > "$linked_legacy_policy"
+ln -s "$linked_legacy_policy" "$legacy_policy"
+HOME="$INSTALL_HOME" DEVKIT_HOME_DIR="$CLONE" bash "$CLONE/bin/devkit-install" > "$out" 2>&1 \
+  || fail "second devkit-install failed: $(tail -5 "$out")"
+[ -L "$global_policy" ] || fail "global agy policy symlink was replaced"
+grep -Fxq 'User override' "$custom_policy" || fail "symlinked global agy policy was overwritten"
+[ -L "$legacy_policy" ] || fail "legacy agy policy symlink was removed"
 
 echo "agy-adapter: all assertions passed"
