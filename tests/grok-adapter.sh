@@ -34,6 +34,8 @@ command=$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$hooks")
 grep -Fq 'User Grok guidance.' "$HOME_DIR/.grok/AGENTS.md" || fail "user guidance was overwritten"
 grep -Fq 'read its SKILL.md' "$HOME_DIR/.grok/AGENTS.md" || fail "Grok activation guidance missing"
 grep -Fq 'projects_status' "$HOME_DIR/.grok/AGENTS.md" || fail "Grok did not inject the devkit-projects MCP rule"
+grep -Fq 'Record open items and resume them after handling the new instruction' "$HOME_DIR/.grok/AGENTS.md" \
+  || fail "Grok guidance did not preserve open work across steering"
 cmp "$TMP_DIR/config.before" "$HOME_DIR/.grok/config.toml" || fail "user TOML was changed"
 cp "$HOME_DIR/.grok/AGENTS.md" "$TMP_DIR/agents.before"
 jq '.hooks.PreToolUse += [{hooks:[{type:"command",command:"user-hook"}]}] | .hooks.UserPromptSubmit += [{hooks:[{type:"command",command:"user-prompt-hook"}]}]' "$hooks" > "$TMP_DIR/hooks.json"

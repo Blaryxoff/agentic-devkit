@@ -76,6 +76,10 @@ they do not mean launch Claude or call a Claude-only tool. Before the first code
 For work owned by a devkit workflow, follow devkit's routing and authorization gates. Bundled Grok skills can provide
 capabilities devkit lacks; they must not silently start a second implementation/review pipeline or change AI providers.
 
+When a new prompt steers ongoing work, keep the previous requested work pending unless the user cancels or replaces
+it. Record open items and resume them after handling the new instruction. Before closing, check each outstanding item
+for a result or a concrete blocker.
+
 Project stack skills, agents, hooks, and MCP servers use Grok's Claude compatibility. Preserve normal project
 folder trust. Do not replace the configured Herd/DBngin runtime.
 
