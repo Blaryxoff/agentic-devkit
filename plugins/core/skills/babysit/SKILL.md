@@ -41,7 +41,8 @@ bounded events/waits and owner questions. Activate the installed agterm skill fo
 3. Pin the goal and the stop condition from the request ("use the budget before the weekly reset", "until the specs
    are done"). Ask only when neither is stated. Record the [monitoring contract](../../conduct/agterm.md#observe-workers-and-collect-decisions)
    in `$S/monitoring.json`: owner and watched run identities, actionable/terminal conditions, cadence, expiry,
-   `max_model_checks`, `max_action_wakeups`, counters and handled event keys. Announce the chosen bounds.
+   `max_model_checks`, `max_action_wakeups`, counters and handled event keys. Record whether a bound is a limit on
+   supervision or a batch size that can renew under the user's stop condition. Announce the cadence and stop condition.
 4. Preserve the owner's power settings. Start a bounded `caffeinate` only when unattended supervision requires it and
    the owner authorized that window; report its duration and that a closed lid still sleeps.
 5. Waker, only for Claude targets when a usage-limit reset falls inside the window: pass a Claude-only roster to
@@ -60,7 +61,8 @@ bounded events/waits and owner questions. Activate the installed agterm skill fo
 ## Poll
 
 1. Check expiry and remaining observation/wakeup bounds in `$S/monitoring.json` before inspecting sessions. Count this
-   scheduled or qualitative model check; an exhausted bound goes to Stop without another inspection. Use
+   scheduled or qualitative model check. At an internal batch boundary, keep the roster and handled event keys and
+   renew the batch if supervision is still authorized. Use Stop if the authorization or a hard limit has ended. Use
    `scripts/poll.sh "$S/sessions.txt"` for selected endpoints (`LN=`/`RN=` widen the selected/peer pane tails).
    Re-resolve each pinned pane ID to its current role/window before calling positional helpers; their roster fields
    do not follow swaps or window moves. Verify each foreground still matches the pinned endpoint. Observe the actual
@@ -133,10 +135,9 @@ Waiting on you: <owner-kept items, one line each, only when the list changed>
 
 ## Stop
 
-1. Stop at the monitoring contract's expiry or exhausted check/wakeup bound, when the goal is met (for a budget goal:
-   the tracked window reset, visible as the `7d:` or `5h:` counter
-   dropping), when every session is finished or parked on owner items, or when the user says so. Ask the owner before
-   renewing an exhausted bound or extending supervision into a new budget window.
+1. Stop when the goal is met, when all remaining work is blocked after available recovery, when a user-set or external
+   hard limit ends supervision, or when the user says so. For a budget goal, verify the tracked window reset. Report
+   the specific limit or blocker and ask the owner before extending an authorized window or budget.
 2. Use `CronDelete` only for a job this supervisor scheduled. Stop its waker or other task-owned watchers only after
    checking the recorded process/start time or native scheduler identity; a PID file alone is insufficient. Leave
    watched jobs, shared servers and other owners' monitors running. Leave an authorized `caffeinate` running so live

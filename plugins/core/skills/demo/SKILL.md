@@ -12,8 +12,8 @@ Match requests such as “show screenshots of the fixes”, «покажи ис�
 
 ## 1. Ground the story
 
-- Read the task's issue list and completed-work evidence. Reuse verified captures when their code, data and viewport
-  still match; capture missing states through the available browser tools.
+- Pin the requested task and checkout before opening a browser. Read that task's issue list and completed-work evidence.
+  Reuse captures with recorded provenance for that task only when their code, data and viewport still match.
 - Keep original issue IDs and ordering, including gaps. Group several screenshots under one issue when needed.
 - State the environment, date, role and test-data context. Describe what each screenshot actually demonstrates.
 - Separate unverified or blocked items explicitly. A still image does not prove persistence, animation or authorization.
@@ -23,6 +23,8 @@ Match requests such as “show screenshots of the fixes”, «покажи ис�
 ## 2. Capture stable, legible states
 
 - Use the project's serving instructions and authorized test login. Keep credentials and customer data out of captures.
+- Capture missing states in tabs opened for this demo. Record each tab's checkout origin and verify the role and entity
+  before capture. Treat pre-existing shared browser tabs as belonging to other work unless this demo already owns them.
 - Open each relevant state with real UI actions. Record enough surrounding context to identify the selected entity
   and the result. Include filled fields, meaningful empty states and mobile layouts when relevant to the change.
 - Wait for fonts, images, hydration, loading indicators and relevant transitions to settle. Check two observations
@@ -78,8 +80,9 @@ python3 <skill-directory>/scripts/render.py <work-directory>/manifest.json --out
 2. When running in agterm, activate its skill and apply [agterm previews](../../conduct/agterm.md#show-an-artifact-beside-the-conversation).
    Inspect the live tree and serving app version. Resolve the
    owning conversation by pane/session identity; inherited IDs can be stale. Never target an unrelated `active` session.
-3. Open the report in a safe sibling **panel in the same session**, keeping the conversation visible. Inspect the
-   sibling's process and overlays before using it. For an owning conversation on the left with no existing split,
+3. Open the report in a safe sibling **panel in the same session**, keeping the conversation visible. Reveal an
+   existing safe split even if it is hidden or its session is unselected. Inspect the sibling's process and overlays
+   before using it. For an owning conversation on the left with no existing split,
    these documented commands create a right pane and show the report:
 
    ```bash

@@ -86,10 +86,11 @@ See the [upstream audit](../../../howto/agterm-workflows.md#second-pass--14-nove
   service readiness and other machine-readable changes. Use model inspection for log quality, progress or stalls that
   need judgment. A scheduled prompt consumes a model check even when it finds no change.
 - Before monitoring, record the owner, selected endpoints and watched run identities, actionable and terminal
-  conditions, cadence, expiry, maximum model checks and maximum actionable wakeups in task-owned state. Derive finite
-  bounds from the authorized window and scheduler lifetime; choose and announce conservative bounds when unspecified.
-  Count checks and wakeups against that state, stop at the first exhausted bound, and require renewal before extending it.
-  Register each started watcher's process/start time or native scheduler identity in that state immediately.
+  conditions, cadence, expiry, maximum model checks and maximum actionable wakeups in task-owned state. Derive bounds
+  from the authorized window and scheduler lifetime. When the user requests supervision until completion or a blocker,
+  use finite observation batches and renew them within the authorized window while the goal remains actionable.
+  Stop for renewal at a user-set limit or an external runtime or budget limit. Register each started watcher's
+  process/start time or native scheduler identity in that state immediately.
 - Emit actionable changes and terminal outcomes once per watched run and signal; record handled event keys so an
   unchanged failure does not repeatedly wake an agent. Keep diagnostics in per-run logs instead of the event channel.
   Preserve requested periodic reports, but avoid extra model calls or notifications for unchanged deterministic state.

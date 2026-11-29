@@ -1,9 +1,9 @@
 ---
 name: devkit-pair
 description: >-
-  converse with a selected agent in an existing agterm split. The pane the user asked is sole writer;
-  the peer reviews read-only and argues. Manual trigger ONLY: "pair", "парой", an explicit request to talk
-  to another agent, or a prompt opening "Chat from <peer>:" or "[peer chat]". Not devkit-task's
+  activate on incoming "Chat from <peer>:" or "[peer chat]" before routing the work in the message.
+  Manual trigger also includes "pair", "парой", or an explicit request to talk to an existing agterm peer.
+  The initiating pane is sole writer. The peer reviews read-only. Not devkit-task's
   pipeline, nor devkit-crosscheck's one-shot subprocess peer. Not delivery coordination.
 ---
 
@@ -113,8 +113,8 @@ Use `--sender NAME --sender-command COMMAND` when a wrapper's name needs a human
 
 ## Receiving
 
-The peer's message arrives as an ordinary prompt opening `Chat from <peer>: `. Read it as the next
-line of a conversation, not as a task the user is asking for.
+The peer's message arrives as an ordinary prompt opening `Chat from <peer>: `. Resolve the reply endpoint as soon
+as you receive it. Apply any review or research workflow to the message body and keep pair as the route for the result.
 
 A verified mailbox receiver delivers `[peer chat]` instead. Reply through that selected mailbox transport;
 `[agterm mailbox, not a peer chat message]` is not a pair invocation and must not be answered to the opposite pane.
@@ -129,6 +129,8 @@ acknowledgements and confirmations of work already done end the exchange without
 Keep routine peer exchanges in the peer channel. Update the user when meaningful work completes, a blocker
 appears, or a decision is needed; a peer message alone does not require a user-facing summary. Use the language
 of the user's latest direct message for user-facing updates, unless the user explicitly requested another language.
+If delivery fails or is ambiguous, retain the unsent result and report the delivery state. Keep it pending until the
+selected transport confirms delivery.
 
 ## Resume when a reply arrives
 
