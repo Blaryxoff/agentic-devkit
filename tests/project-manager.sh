@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHONPATH="$ROOT" python3 - <<'PY'
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -264,6 +265,131 @@ class ProjectManagerTest(unittest.TestCase):
             self.assertFalse((repo / "vendor" / "checkout.marker").exists())
             self.assertEqual((checkout / "setup.marker").read_text(), "ok")
             self.assertEqual(core.select_profile(child, "Popovichfit")["profile"], "Popovichfit")
+        finally:
+            core.stop(child)
+
+    def test_symlinked_worktree_env_does_not_break_status_and_detaches_on_prepare(self):
+        repo = self.root / "symlink-env-repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        identity = ["-c", "user.name=Test", "-c", "user.email=test@example.test"]
+        subprocess.run(["git", "-C", str(repo), *identity, "commit", "-qm", "initial", "--allow-empty"], check=True)
+        (repo / ".env").write_text("APP_NAME=Platforma\nTENANCY_ENABLED=true\n")
+        os.chmod(repo / ".env", 0o600)
+        outside_env = self.root / "outside.env"
+        outside_env.write_text("APP_NAME=Popovichfit\nTENANCY_ENABLED=false\n")
+        shared_wt = self.root / "shared-env-wt"
+        chained_wt = self.root / "chained-env-wt"
+        outside_wt = self.root / "outside-env-wt"
+        dangling_wt = self.root / "dangling-env-wt"
+        loop_wt = self.root / "loop-env-wt"
+        unreadable_wt = self.root / "unreadable-env-wt"
+        for branch, target_wt in [
+            ("shared-env", shared_wt),
+            ("chained-env", chained_wt),
+            ("outside-env", outside_wt),
+            ("dangling-env", dangling_wt),
+            ("loop-env", loop_wt),
+            ("unreadable-env", unreadable_wt),
+        ]:
+            subprocess.run(["git", "-C", str(repo), "worktree", "add", "--quiet", "-b", branch, str(target_wt)], check=True)
+        (shared_wt / ".env").symlink_to(os.path.relpath(repo / ".env", shared_wt))
+        (chained_wt / ".env-hop").symlink_to(repo / ".env")
+        (chained_wt / ".env").symlink_to(".env-hop")
+        (outside_wt / ".env").symlink_to(outside_env)
+        (dangling_wt / ".env").symlink_to("missing.env")
+        (loop_wt / ".env-a").symlink_to(".env-b")
+        (loop_wt / ".env-b").symlink_to(".env-a")
+        (loop_wt / ".env").symlink_to(".env-a")
+        (unreadable_wt / ".env").write_text("APP_NAME=Platforma\nTENANCY_ENABLED=true\n")
+        os.chmod(unreadable_wt / ".env", 0o000)
+        port = self.free_port()
+        path = self.root / "symlink-env.json"
+        path.write_text(json.dumps({"version": 1, "projects": [{
+            "id": "symlink-parent", "root": str(repo),
+            "services": [{"id": "base", "argv": [sys.executable, "-m", "http.server", str(self.port)], "ports": [self.port]}],
+            "profile_env_file": ".env",
+            "profiles": {
+                "Platforma": {"set": {"APP_NAME": "Platforma", "TENANCY_ENABLED": "true"}},
+                "Popovichfit": {"set": {"APP_NAME": "Popovichfit", "TENANCY_ENABLED": "false"}},
+            },
+            "worktrees": {
+                "port_base": port, "slot_size": 1, "slots": 6, "env_source": ".env",
+                "services": [{"id": "web", "argv": [sys.executable, "-m", "http.server", "{port0}", "--bind", "127.0.0.1"],
+                              "ports": ["{port0}"], "checks": [{"type": "tcp", "host": "127.0.0.1", "port": "{port0}"}]}]
+            }
+        }]}))
+        projects = core.load_config(path)
+        try:
+            parent_status = core.project_status(projects, "symlink-parent")
+            self.assertEqual(len(parent_status["worktrees"]), 6)
+            by_root = {p["root"]: p for p in projects if p.get("parent_id") == "symlink-parent"}
+            shared_child = by_root[str(shared_wt.resolve())]
+            chained_child = by_root[str(chained_wt.resolve())]
+            outside_child = by_root[str(outside_wt.resolve())]
+            dangling_child = by_root[str(dangling_wt.resolve())]
+            loop_child = by_root[str(loop_wt.resolve())]
+            unreadable_child = by_root[str(unreadable_wt.resolve())]
+            for child in (shared_child, chained_child, outside_child, dangling_child, loop_child, unreadable_child):
+                self.assertIsNone(core.status(child)["profile"])
+            # Read-only status must leave symlinks untouched.
+            self.assertTrue((shared_wt / ".env").is_symlink())
+            self.assertTrue((chained_wt / ".env").is_symlink())
+            # Relative and chained symlinks to env_source detach atomically and preserve mode.
+            switched = core.select_profile(shared_child, "Popovichfit")
+            self.assertEqual(switched["profile"], "Popovichfit")
+            self.assertFalse((shared_wt / ".env").is_symlink())
+            self.assertEqual((shared_wt / ".env").stat().st_mode & 0o777, 0o600)
+            self.assertIn("APP_NAME=Popovichfit", (shared_wt / ".env").read_text())
+            self.assertIn("APP_NAME=Platforma", (repo / ".env").read_text())
+            switched_chained = core.select_profile(chained_child, "Platforma")
+            self.assertEqual(switched_chained["profile"], "Platforma")
+            self.assertFalse((chained_wt / ".env").is_symlink())
+            self.assertEqual((chained_wt / ".env").stat().st_mode & 0o777, 0o600)
+            # Outside, dangling, and looping symlinks are rejected on start.
+            with self.assertRaisesRegex(core.ProjectError, "inside the checkout|inside the project"):
+                core.start(outside_child, timeout=1)
+            with self.assertRaisesRegex(core.ProjectError, "broken symlink"):
+                core.start(dangling_child, timeout=1)
+            with self.assertRaisesRegex(core.ProjectError, "broken symlink|inside the checkout|inside the project"):
+                core.start(loop_child, timeout=1)
+            with self.assertRaisesRegex(core.ProjectError, "broken symlink|inside the project"):
+                core._profile_file(loop_child)
+        finally:
+            os.chmod(unreadable_wt / ".env", 0o600)
+            for child in [p for p in projects if p.get("parent_id") == "symlink-parent"]:
+                core.stop(child)
+
+    def test_worktree_env_containment_enforced_without_env_source_and_on_traversal(self):
+        repo = self.root / "no-env-source-repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        identity = ["-c", "user.name=Test", "-c", "user.email=test@example.test"]
+        subprocess.run(["git", "-C", str(repo), *identity, "commit", "-qm", "initial", "--allow-empty"], check=True)
+        outside_env = self.root / "secret.env"
+        outside_env.write_text("SECRET=1\n")
+        wt = self.root / "no-source-wt"
+        subprocess.run(["git", "-C", str(repo), "worktree", "add", "--quiet", "-b", "no-source", str(wt)], check=True)
+        (wt / ".env").symlink_to(outside_env)
+        port = self.free_port()
+        path = self.root / "no-env-source.json"
+        path.write_text(json.dumps({"version": 1, "projects": [{
+            "id": "no-source-parent", "root": str(repo),
+            "services": [{"id": "base", "argv": [sys.executable, "-m", "http.server", str(self.port)], "ports": [self.port]}],
+            "worktrees": {
+                "port_base": port, "slot_size": 1, "slots": 1,
+                "services": [{"id": "web", "argv": [sys.executable, "-m", "http.server", "{port0}", "--bind", "127.0.0.1"],
+                              "ports": ["{port0}"], "checks": [{"type": "tcp", "host": "127.0.0.1", "port": "{port0}"}]}]
+            }
+        }]}))
+        projects = core.load_config(path)
+        child = next(p for p in projects if p["root"] == str(wt.resolve()))
+        try:
+            with self.assertRaisesRegex(core.ProjectError, "inside the checkout"):
+                core.start(child, timeout=1)
+            traversal_child = dict(child, profile_env_file="../secret.env")
+            with self.assertRaisesRegex(core.ProjectError, "inside the checkout|inside the project"):
+                core._worktree_env_paths(traversal_child)
         finally:
             core.stop(child)
 

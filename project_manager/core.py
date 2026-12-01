@@ -320,10 +320,72 @@ def _materialize_worktree(project, slot):
             check["port"] = int(check["port"])
 
 
+def _atomic_copy_file(source, destination):
+    src_fd = os.open(source, os.O_RDONLY)
+    try:
+        mode = os.fstat(src_fd).st_mode & 0o777
+        with os.fdopen(src_fd, "rb") as handle:
+            src_fd = None
+            data = handle.read()
+    finally:
+        if src_fd is not None:
+            os.close(src_fd)
+    descriptor, temp = tempfile.mkstemp(prefix=".devkit-projects-", dir=destination.parent)
+    try:
+        os.fchmod(descriptor, mode)
+        with os.fdopen(descriptor, "wb") as handle:
+            descriptor = None
+            handle.write(data)
+        os.replace(temp, destination)
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+        if os.path.exists(temp):
+            os.unlink(temp)
+
+
+def _worktree_env_paths(project):
+    worktree_root = Path(project["root"]).resolve()
+    raw_target = Path(os.path.abspath(worktree_root / project.get("profile_env_file", ".env")))
+    try:
+        parent_resolved = raw_target.parent.resolve()
+    except (OSError, RuntimeError) as error:
+        raise ProjectError(f"Worktree environment paths must stay inside the checkout for {project['id']}") from error
+    if not raw_target.is_relative_to(worktree_root) or not parent_resolved.is_relative_to(worktree_root):
+        raise ProjectError(f"Worktree environment paths must stay inside the checkout for {project['id']}")
+
+    settings = project.get("_worktree_template") or {}
+    env_source = settings.get("env_source")
+    source_root_value = project.get("_worktree_source_root")
+    if not env_source or not source_root_value:
+        return None, raw_target
+    source_root = Path(source_root_value).resolve()
+    try:
+        source = (source_root / env_source).resolve()
+    except (OSError, RuntimeError) as error:
+        raise ProjectError(f"Worktree environment paths must stay inside the checkout for {project['id']}") from error
+    if not source.is_relative_to(source_root):
+        raise ProjectError(f"Worktree environment paths must stay inside the checkout for {project['id']}")
+    return source, raw_target
+
+
+def _detach_shared_worktree_env(project):
+    source, raw_target = _worktree_env_paths(project)
+    if source is not None and raw_target.is_symlink() and source.is_file():
+        try:
+            resolved_target = raw_target.resolve()
+        except (OSError, RuntimeError):
+            resolved_target = None
+        if resolved_target == source:
+            raw_target.parent.mkdir(parents=True, exist_ok=True)
+            _atomic_copy_file(source, raw_target)
+    return source, raw_target
+
+
 def _prepare_worktree(project):
     settings = project["_worktree_template"]
-    source_root = Path(project["_worktree_source_root"])
-    worktree_root = Path(project["root"])
+    source_root = Path(project["_worktree_source_root"]).resolve()
+    worktree_root = Path(project["root"]).resolve()
     composer_project = (source_root / "composer.json").is_file() or (worktree_root / "composer.json").is_file()
 
     if composer_project:
@@ -332,17 +394,22 @@ def _prepare_worktree(project):
         if vendor.is_symlink() and source_vendor.exists() and vendor.resolve() == source_vendor:
             vendor.unlink()
 
-    env_source = settings.get("env_source")
-    if env_source:
-        source = (source_root / env_source).resolve()
-        target = (worktree_root / project.get("profile_env_file", ".env")).resolve()
-        if not source.is_relative_to(source_root) or not target.is_relative_to(worktree_root):
+    source, raw_target = _detach_shared_worktree_env(project)
+    if raw_target.is_symlink() or raw_target.exists():
+        try:
+            target = raw_target.resolve()
+        except (OSError, RuntimeError) as error:
+            raise ProjectError(f"Worktree environment paths must stay inside the checkout for {project['id']}") from error
+        if not target.is_relative_to(worktree_root):
             raise ProjectError(f"Worktree environment paths must stay inside the checkout for {project['id']}")
+        if raw_target.is_symlink() and not raw_target.exists():
+            raise ProjectError(f"Worktree environment file is a broken symlink for {project['id']}: {raw_target}")
+    if source is not None:
         if not source.is_file():
             raise ProjectError(f"Worktree environment source is missing for {project['id']}: {source}")
-        if not target.exists() and not target.is_symlink():
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
+        if not raw_target.exists() and not raw_target.is_symlink():
+            raw_target.parent.mkdir(parents=True, exist_ok=True)
+            _atomic_copy_file(source, raw_target)
 
     for relative in settings.get("shared_paths", []):
         if composer_project and Path(relative) == Path("vendor"):
@@ -631,9 +698,16 @@ def _check(check):
 
 
 def _profile_file(project):
-    path = (Path(project["root"]) / project["profile_env_file"]).resolve()
-    if not path.is_relative_to(Path(project["root"])):
+    root = Path(project["root"]).resolve()
+    raw = root / project["profile_env_file"]
+    try:
+        path = raw.resolve()
+    except (OSError, RuntimeError) as error:
+        raise ProjectError("Profile env file must be inside the project") from error
+    if not path.is_relative_to(root):
         raise ProjectError("Profile env file must be inside the project")
+    if raw.is_symlink() and not path.exists():
+        raise ProjectError("Profile env file is a broken symlink")
     return path
 
 
@@ -650,7 +724,11 @@ def _env_values(path):
 def selected_profile(project):
     if not project.get("profiles"):
         return None
-    values = _env_values(_profile_file(project))
+    try:
+        path = _profile_file(project)
+        values = _env_values(path)
+    except (ProjectError, OSError, RuntimeError):
+        return None
     for name, profile in project["profiles"].items():
         if all(values.get(key) == value for key, value in profile["set"].items()):
             return name
@@ -707,8 +785,9 @@ def start(project, timeout=60):
     try:
         if project.get("parent_id"):
             _assign_worktree_slot(project)
-            _prepare_worktree(project)
         with _locked(project):
+            if project.get("parent_id"):
+                _prepare_worktree(project)
             for service in project["services"]:
                 if not _owned(project, service):
                     conflicts = [port for port in service.get("ports", []) if _port_busy(port)]
@@ -810,36 +889,43 @@ def _atomic_write(path, data):
 def select_profile(project, name):
     if name not in project.get("profiles", {}):
         raise ProjectError(f"Unknown profile for {project['id']}: {name}")
-    if project.get("parent_id") and project.get("slot") is None:
-        _assign_worktree_slot(project)
-        try:
-            _prepare_worktree(project)
-        finally:
-            _clear_worktree_pending(project)
     if selected_profile(project) == name:
         return status(project)
-    with _locked(project):
-        running = any(_owned(project, service) for service in project["services"])
-        if any(not _owned(project, service) and any(_port_busy(port) for port in service.get("ports", [])) for service in project["services"]):
-            raise ProjectError("Cannot switch profile while an external server uses this project's ports")
-        if running:
-            _stop_locked(project)
-        path = _profile_file(project)
-        original = path.read_bytes()
-        _write_env(path, original, project["profiles"][name]["set"])
-        try:
-            for argv in project.get("profile_hooks", []):
-                result = subprocess.run(argv, cwd=project["root"], capture_output=True, text=True, timeout=30, check=False)
-                if result.returncode:
-                    raise ProjectError(f"Profile hook failed: {redact(result.stderr[-500:])}")
-        except (OSError, subprocess.TimeoutExpired, ProjectError) as error:
-            _atomic_write(path, original)
-            for argv in project.get("profile_hooks", []):
-                subprocess.run(argv, cwd=project["root"], capture_output=True, timeout=30, check=False)
+    assigned_pending = bool(project.get("parent_id") and project.get("slot") is None)
+    if assigned_pending:
+        _assign_worktree_slot(project)
+    try:
+        with _locked(project):
+            if assigned_pending:
+                _prepare_worktree(project)
+            elif project.get("parent_id"):
+                _detach_shared_worktree_env(project)
+            if selected_profile(project) == name:
+                return status(project)
+            running = any(_owned(project, service) for service in project["services"])
+            if any(not _owned(project, service) and any(_port_busy(port) for port in service.get("ports", [])) for service in project["services"]):
+                raise ProjectError("Cannot switch profile while an external server uses this project's ports")
             if running:
-                for service in project["services"]:
-                    _spawn(project, service)
-            raise ProjectError(str(error)) from error
+                _stop_locked(project)
+            path = _profile_file(project)
+            original = path.read_bytes()
+            _write_env(path, original, project["profiles"][name]["set"])
+            try:
+                for argv in project.get("profile_hooks", []):
+                    result = subprocess.run(argv, cwd=project["root"], capture_output=True, text=True, timeout=30, check=False)
+                    if result.returncode:
+                        raise ProjectError(f"Profile hook failed: {redact(result.stderr[-500:])}")
+            except (OSError, subprocess.TimeoutExpired, ProjectError) as error:
+                _atomic_write(path, original)
+                for argv in project.get("profile_hooks", []):
+                    subprocess.run(argv, cwd=project["root"], capture_output=True, timeout=30, check=False)
+                if running:
+                    for service in project["services"]:
+                        _spawn(project, service)
+                raise ProjectError(str(error)) from error
+    finally:
+        if assigned_pending:
+            _clear_worktree_pending(project)
     if running:
         return start(project)
     return status(project)
