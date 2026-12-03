@@ -23,7 +23,7 @@ Select the read-only collector independently of the source harness:
 | Claude Code | Any verified project transcripts from the five agents | Generated `devkit-mine` agent restricted to `Read, Glob, Grep` |
 | Codex | Any verified project transcripts from the five agents | Read-only native worker, or `codex exec --sandbox read-only` |
 | Grok | Any verified project transcripts from the five agents | Available enforced read-only worker; otherwise return the missing capability |
-| Antigravity (`agy`) | Any verified project transcripts from the five agents | Read-only native `research` subagent, or `agy -p --mode plan --sandbox` |
+| Antigravity (`agy`) | Any verified project transcripts from the five agents | Read-only native `research` subagent, or [Antigravity peer command](../../../conduct/peer-cli.md#antigravity) |
 
 Dispatch the collector on the runtime-resolved economical model per `plugins/core/conduct/model-routing.md`. Preserve an
 explicit user model choice. For a Codex subprocess, pass a prompt file through a quoted positional argument, close stdin

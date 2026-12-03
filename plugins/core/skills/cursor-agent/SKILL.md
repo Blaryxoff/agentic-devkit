@@ -8,6 +8,8 @@ description: >-
 
 # Cursor Agent
 
+> Resolve shared conduct under the devkit clone root (`~/.claude/agentic-devkit`, the skill's symlink target).
+
 `cursor-agent` is a full coding agent with shell and write access, not a second opinion. The default path is
 **delegate and let it work**.
 
@@ -30,11 +32,10 @@ directory; a repo path named only inside the prompt does not move it. Use `--wor
 
 | User's verb | Mode | Command |
 |---|---|---|
-| implement, fix, refactor, "run cursor on X", "let cursor do it" | write | `cursor-agent -p -f --output-format json "<prompt>" < /dev/null` |
-| explain, analyze, review, "ask cursor", "what does cursor think" | read-only | `cursor-agent -p --trust --mode plan --output-format json "<prompt>" < /dev/null` |
+| implement, fix, refactor, "run cursor on X", "let cursor do it" | write | `DEVKIT_FEEDBACK_WORKER=1 cursor-agent -p -f --output-format json "<prompt>" < /dev/null` |
+| explain, analyze, review, "ask cursor", "what does cursor think" | read-only | [Cursor peer command](../../conduct/peer-cli.md#cursor) |
 
-`--mode ask` instead of `--mode plan` for pure Q&A with no plan output. `-f` implies trust; `--trust` alone leaves the
-edit tools gated.
+The read-only path uses Ask mode for both Q&A and review. `-f` implies trust on the write path.
 
 `-f` is not a sandbox. It grants unrestricted shell on the real working tree, so the `preToolUse` gates below constrain
 only Cursor's edit tools — a shell command writes straight past them. That is what the user authorizes by requesting Cursor to implement a change,

@@ -18,8 +18,9 @@ DEVKIT_FEEDBACK_WORKER=1 codex exec --sandbox read-only --skip-git-repo-check \
   -o "$review_answer" "$(cat "$prompt_file")" < /dev/null > "$review_stdout" 2> "$review_stderr"
 ```
 
-For Claude, save its final stdout to `review_answer`; for Cursor, extract the completed JSON's `.result` into that file.
-For another CLI, use its verified final-answer channel. Preserve its enforced write boundary on every pass and resume.
+For Claude Code, Cursor, Grok Build or Antigravity, use the selected entry in
+[`peer-cli.md`](../../../conduct/peer-cli.md) and save its extracted final answer to `review_answer`.
+Preserve the enforced write boundary on every pass and resume.
 Read `review_answer` only after completion; keep transcript and diagnostics separate from findings.
 Apply the channel and completion rules from "Peer CLI invocation" above. Require this final-answer output:
 

@@ -39,7 +39,7 @@ Apply these mechanics from any caller to the selected peer, including another se
 4. Ask for the missing selection when no preference exists or several sessions match; continue independent native work while waiting. The mere presence of `claude`, `cursor-agent`, `grok`, `gemini`, `agy` or `codex` is not a preference.
 5. Keep one peer conversation per task. Another Codex session is a valid peer; never resume the caller's own thread or select a different session merely because its checkout matches.
 
-Use the known command forms below only for the selected CLI. For Gemini, Grok or any other CLI, inspect its installed help and current official documentation for non-interactive input, result extraction, resume support and enforced write restrictions. Record the verified command in the task scratchpad. Do not invent shared flags or silently reuse Claude's mode.
+Open the selected CLI's entry in [Peer CLI commands](./peer-cli.md). The reference supplies the launch, result and resume commands for Codex, Claude Code, Cursor, Grok Build and Antigravity. Resolve version differences with the installed CLI's `--version`, `--help` and bundled docs. For an unlisted CLI, use these local sources to establish its non-interactive input, final-answer channel and write boundary before launching. If any of those are unresolved, report the peer stage blocked.
 
 ### Write boundary and invocation
 
@@ -51,9 +51,9 @@ Use the known command forms below only for the selected CLI. For Gemini, Grok or
 
 ### Result channels
 
-- Capture stdout and stderr in separate scratchpad files; read each directly. Judge findings and clean markers only
-  on the final answer, never on stderr or a merged transcript. Use `-o <file>` or final `agent_message` events for Codex;
-  use stdout for `claude -p`, and `.result` from Cursor's JSON output. For another CLI, verify its final-answer channel before judging findings. Codex echoes prompts on stderr, including severity definitions that are not findings.
+- Capture stdout and stderr in separate scratchpad files. Judge findings and clean markers only
+  on the final answer, never on stderr or a merged transcript. Extract the final answer using the selected CLI's
+  [command reference](./peer-cli.md). Codex echoes prompts on stderr, including severity definitions that are not findings.
   Keep stderr for failure diagnosis.
 - Use fresh output paths for each pass and wait for completion before classifying the answer. An empty answer remains
   a failed review even when stderr has progress chatter or severity words; a timed-out/interrupted pass is incomplete.
@@ -61,47 +61,6 @@ Use the known command forms below only for the selected CLI. For Gemini, Grok or
   (`ps -o time=`) against minutes of elapsed time.
 
 These channel rules are adapted from [cc-thingz planning](https://github.com/umputun/cc-thingz/tree/master/plugins/planning) (MIT).
-
-### Codex peer
-
-```bash
-DEVKIT_FEEDBACK_WORKER=1 codex exec --sandbox read-only --skip-git-repo-check "<prompt>" < /dev/null
-```
-
-- `--sandbox read-only` is the write boundary. Never grant `workspace-write` or `--dangerously-bypass-approvals-and-sandbox` to a peer review/cross-check run.
-- Codex prints its reasoning trace before the answer; the final message is the last block. Use `-o <file>` (`--output-last-message`) when only the answer matters.
-- Treat a run without repository tools or access as failed, even when it exits zero. Resolve version-specific startup failures from installed help and current official documentation before retrying once.
-
-### Claude Code peer
-
-```bash
-DEVKIT_FEEDBACK_WORKER=1 claude -p "<prompt>" --permission-mode plan < /dev/null
-```
-
-- `--permission-mode plan` is the write boundary: the peer reads, greps, and runs read-only shell, but every edit tool is refused. Verified — a `-p` run under plan mode refuses to create a file and says so. Do not substitute `--allowedTools` for it; plan mode is the checked path.
-- Diagnose login failures separately from the peer's write policy. Caller sandbox access to credentials may differ; use an already-authorized host execution path only while preserving the peer's plan-mode restrictions.
-- Side effect: a plan-mode run may persist a plan file under `~/.claude/plans/`. Harmless; ignore it.
-- `-p` prints the final answer only. Exit status is not a reliable success signal — judge the run by whether the text answers the prompt.
-
-### Cursor peer
-
-```bash
-DEVKIT_FEEDBACK_WORKER=1 cursor-agent -p --trust --mode plan --output-format json "<prompt>" < /dev/null
-```
-
-- Use `--mode ask` for answer-only questions. Preserve the selected mode's edit and shell restrictions; never add `-f` to a review launch.
-- Read `.result` from the completed JSON output and reject missing or empty results. Plan mode is a tool policy, not an OS sandbox; verify its restrictions against the installed CLI before relying on it for a new version.
-- Prefer `cursor-agent`; accept `agent` only after resolving it to the same Cursor executable. An unrelated command named `agent` is not a peer selection.
-
-### Antigravity (agy) peer
-
-```bash
-DEVKIT_FEEDBACK_WORKER=1 agy -p --mode plan --sandbox --output-format json "<prompt>" < /dev/null
-```
-
-- `--mode plan --sandbox` enforces both plan-mode edit restrictions and the OS terminal sandbox. Never pass `--dangerously-skip-permissions` to a peer review/cross-check run.
-- Read the final answer from stdout JSON (or plain text when `--output-format text` is selected) and keep stderr separate for diagnostics.
-- Resume an existing peer conversation with `--conversation <id>` while keeping `--mode plan --sandbox` on every round.
 
 ### Persistent subprocess peer sessions
 
@@ -113,38 +72,9 @@ subprocess peer across several rounds, open its session once and resume it — t
 and each round costs only the new prompt. The "Prompt requirements" below describe the first round; a resumed round
 carries the earlier context and need not restate it.
 
-**Codex.** Capture the `thread.started` ID from `--json`, then resume it:
-
-```bash
-ROUNDS=$(mktemp -d)   # outside the repo — never write scratch JSONL into the checkout
-DEVKIT_FEEDBACK_WORKER=1 codex exec --json --sandbox read-only --skip-git-repo-check "<bootstrap prompt>" < /dev/null \
-  > "$ROUNDS/round-0.jsonl"
-# {"type":"thread.started","thread_id":"01a0a189-b1b8-7611-9082-c59ad93e2a38"}
-PEER=$(head -1 "$ROUNDS/round-0.jsonl" | jq -r .thread_id)
-
-DEVKIT_FEEDBACK_WORKER=1 codex exec resume "$PEER" --json --skip-git-repo-check -c sandbox_mode='"read-only"' "<next prompt>" < /dev/null
-```
-
-- **`codex exec resume` has no `--sandbox` flag.** It falls back to `sandbox_mode` in `~/.codex/config.toml`, which on
-  many machines is `danger-full-access`. Pass `-c sandbox_mode='"read-only"'` on **every** resume — the flag is the write
-  boundary, and omitting it silently hands the peer full write access to the repo.
-- Read the session id from `--json`'s `thread.started` event. Codex writes a rollout file for each internal subagent too,
-  so modification time can identify a subagent id that fails to resume with `cannot resume an unloaded multi-agent v2 sub-agent`.
-- `--json` also yields the answer without the reasoning trace:
-  `jq -r 'select(.type=="item.completed" and .item.type=="agent_message") | .item.text'`.
-- `-m <model>` works on `resume`, so a cheap tier can answer a cheap round in the same thread.
-
-**Claude Code.** Mint the id yourself, then resume it:
-
-```bash
-SID=$(uuidgen | tr 'A-Z' 'a-z')
-DEVKIT_FEEDBACK_WORKER=1 claude -p --session-id "$SID" --permission-mode plan "<bootstrap prompt>" < /dev/null
-DEVKIT_FEEDBACK_WORKER=1 claude -p --resume  "$SID" --permission-mode plan "<next prompt>" < /dev/null
-```
-
-**Cursor.** Take the session ID from the completed JSON output, then use `--resume <session_id>` with the same workspace, read-only mode and JSON output flags on each round. Verify the installed CLI's session-ID field rather than guessing it.
-
-**Other peers.** Resume only through their documented session mechanism; if unavailable, send a fresh self-contained brief. Never drop the write boundary to keep context.
+Use the resume form from the selected [CLI entry](./peer-cli.md). Pin the session ID to the completed first pass and
+reapply the same write boundary on each round. If the CLI cannot resume with that boundary, start a fresh peer with a
+self-contained brief and the required restrictions.
 
 **Exit status is not a success signal.** A resumed Codex round that answered correctly was observed
 exiting 1. Judge every round by whether its text answers the prompt; treat empty output as a failed round.

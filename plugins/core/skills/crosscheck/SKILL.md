@@ -8,6 +8,9 @@ description: >-
 
 # Cross-Check
 
+> Shared conduct and CLI commands resolve under the devkit clone root (`~/.claude/agentic-devkit`, the skill's
+> symlink target), not the project root.
+
 Two independent runs of the same task, merged after verification. Costs roughly double a single run — the user pays for
 that deliberately by triggering it.
 
@@ -16,7 +19,8 @@ that deliberately by triggering it.
 1. The user explicitly triggered this skill in the current turn. Never self-invoke, never chain it from another skill.
 2. You are the top-level invocation, not a dispatched subagent.
 3. Resolve the requested or configured peer through `plugins/core/conduct/cross-agent-review.md` → "Peer selection".
-   Check its executable and enforced read-only mode. Any CLI can be the peer, including another Codex conversation;
+   Open the selected entry in [`peer-cli.md`](../../conduct/peer-cli.md) and check its executable and enforced
+   read-only mode. Any CLI can be the peer, including another Codex conversation;
    never select Claude or Codex solely because of the caller's identity. Ask for a missing or ambiguous selection
    while continuing the native pass.
 
@@ -41,8 +45,8 @@ answer and diagnostics in separate scratchpad files. Launch it in the background
 that output out of your context; otherwise finish your own answer first, then launch it. The decision follows output
 isolation, not the caller or peer's brand.
 
-Commands, flags, sandbox requirements, and failure modes: `plugins/core/conduct/cross-agent-review.md` → "Peer CLI
-invocation". Ground your own pass in real evidence before reading the peer's work.
+Use the local CLI entry for the launch, final-answer capture and any version-specific flag checks. Ground your own
+pass in real evidence before reading the peer's work.
 
 ### 3. Verify both sides against primary evidence
 

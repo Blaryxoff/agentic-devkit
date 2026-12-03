@@ -114,5 +114,6 @@ confirmed visual defect. Report styling/design findings only when in scope; test
 Launch the peer with a sandbox that permits browser control, and point it at the brief by path so both agents use the
 same source.
 
-Flags, stdin handling (`< /dev/null`), and failure modes: `plugins/core/conduct/cross-agent-review.md` →
-"Peer CLI invocation".
+For Codex, use the browser worker command in [Browser QA rules §12.7](../../../conduct/browser-qa-rules.md#12-lane-briefs).
+For another peer, preserve the browser tools and permissions specified in the brief. Close stdin and capture output
+using [Shell Invocation](../../../conduct/shell-invocation.md).
