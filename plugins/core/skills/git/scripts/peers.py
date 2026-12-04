@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+REPLY_SENDER = re.compile(r"(Agy|Claude|Codex|Cursor|Grok) ([0-9a-f]{8})/(left|right)", re.IGNORECASE)
 SHELLS = {"sh", "bash", "zsh", "fish", "dash", "login", "tcsh", "ksh"}
 
 
@@ -142,23 +143,40 @@ def endpoint(window, session, pane, pane_id, command, harness, info):
     }
 
 
+def reply_sender(value):
+    match = REPLY_SENDER.fullmatch(value)
+    if match is None:
+        raise argparse.ArgumentTypeError("expected the sender label, for example 'Codex 217ADE16/left'")
+    return match.group(1).lower(), match.group(2).lower(), match.group(3).lower()
+
+
 def parse_args(argv):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--repo", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--repo")
+    mode.add_argument("--reply-to", type=reply_sender, metavar="SENDER")
     parser.add_argument("--self-session")
     parser.add_argument("--self-pane-id")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.reply_to and (args.self_session is not None or args.self_pane_id is not None):
+        parser.error("--self-session and --self-pane-id require --repo")
+    return args
 
 
 def main(argv=None):
     args = parse_args(argv)
-    self_session = args.self_session if args.self_session is not None else os.environ.get("AGTERM_SESSION_ID")
-    self_pane = args.self_pane_id if args.self_pane_id is not None else os.environ.get("AGTERM_PANE_ID")
+    self_session = self_pane = None
     errors, unresolved, peers = [], [], []
-    repo = git_identity(args.repo)
-    if not repo:
-        repo = {"root": str(Path(args.repo).resolve()), "common_dir": "", "remote": ""}
-        errors.append("repository identity unavailable")
+    repo = None
+    if args.repo is not None:
+        self_session = args.self_session if args.self_session is not None else os.environ.get("AGTERM_SESSION_ID")
+        self_pane = args.self_pane_id if args.self_pane_id is not None else os.environ.get("AGTERM_PANE_ID")
+        repo = git_identity(args.repo)
+        if not repo:
+            repo = {"root": str(Path(args.repo).resolve()), "common_dir": "", "remote": ""}
+            errors.append("repository identity unavailable")
+    reply_harness, reply_prefix, reply_pane = args.reply_to or (None, None, None)
+    reply_sessions, reply_senders = 0, []
     windows_result = control("window", "list", "--json")
     windows = []
     available = windows_result.returncode == 0
@@ -204,22 +222,29 @@ def main(argv=None):
             continue
         for session in sessions(tree):
             sid = session.get("id")
+            stable_session = isinstance(sid, str) and bool(UUID.fullmatch(sid))
+            if reply_prefix is not None:
+                if not stable_session or not sid.lower().startswith(reply_prefix):
+                    continue
+                reply_sessions += 1
             for pane, pane_id, observed, surface in panes(session):
+                if reply_pane is not None and pane != reply_pane:
+                    continue
                 identity = classify(observed)
                 if identity is None and observed and basename(observed[0]).lower() in SHELLS:
                     continue
                 command, harness = identity if identity else ("", "")
-                cwd = session.get("cwd" if pane == "left" else "splitCwd") or session.get("cwd")
-                if cwd and cwd not in identities:
-                    identities[cwd] = git_identity(cwd)
-                repo_id = identities.get(cwd) if cwd else None
-                same_repo = bool(repo_id and (
-                    repo_id["common_dir"] and repo["common_dir"] and repo_id["common_dir"] == repo["common_dir"]
-                    or repo_id["remote"] and repo["remote"] and repo_id["remote"] == repo["remote"]
-                ))
-                if not same_repo:
-                    continue
-                stable_session = isinstance(sid, str) and bool(UUID.fullmatch(sid))
+                if repo is not None:
+                    cwd = session.get("cwd" if pane == "left" else "splitCwd") or session.get("cwd")
+                    if cwd and cwd not in identities:
+                        identities[cwd] = git_identity(cwd)
+                    repo_id = identities.get(cwd) if cwd else None
+                    same_repo = bool(repo_id and (
+                        repo_id["common_dir"] and repo["common_dir"] and repo_id["common_dir"] == repo["common_dir"]
+                        or repo_id["remote"] and repo["remote"] and repo_id["remote"] == repo["remote"]
+                    ))
+                    if not same_repo:
+                        continue
                 stable_pane = isinstance(pane_id, str) and bool(UUID.fullmatch(pane_id))
                 stable = stable_session and stable_pane
                 endpoint_value = endpoint(window, sid if stable_session else None, pane, pane_id if stable_pane else None, command, harness, session)
@@ -233,10 +258,25 @@ def main(argv=None):
                         reasons.append("missing stable session or pane identity")
                     unresolved.append({**endpoint_value, "reason": "; ".join(reasons)})
                     continue
-                if selectors_valid and stable and self_session_key == sid.lower() and self_pane_key == pane_id.lower():
+                if reply_prefix is not None:
+                    reply_senders.append(endpoint_value)
+                elif selectors_valid and stable and self_session_key == sid.lower() and self_pane_key == pane_id.lower():
                     self_endpoint = endpoint_value
                 else:
                     peers.append(endpoint_value)
+    if reply_prefix is not None:
+        if reply_sessions > 1 or len(reply_senders) > 1:
+            errors.append("reply sender is ambiguous")
+        elif not reply_senders or unresolved:
+            errors.append("reply sender has no verified pane")
+        elif reply_senders[0]["harness"] != reply_harness:
+            errors.append("reply sender harness differs from the message label")
+        complete = available and not errors
+        print(json.dumps({
+            "available": available, "complete": complete,
+            "sender": reply_senders[0] if complete else None, "errors": errors,
+        }, sort_keys=True))
+        return 0 if complete else 1
     if selectors_supplied and selectors_valid and self_endpoint is None:
         errors.append("pinned self pane was not found")
     report = {

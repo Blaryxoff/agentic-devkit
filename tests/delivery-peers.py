@@ -215,3 +215,37 @@ with tempfile.TemporaryDirectory() as tmp:
     partial_report = json.loads(stdout)
     assert code != 0 and not partial_report["complete"] and partial_report["errors"]
     assert "secret failure" not in stdout
+
+    unrelated_window_sessions = fixture["trees"][UUIDS["other_window"]]["result"]["tree"]["workspaces"][0]["sessions"]
+    sender = unrelated_window_sessions[1]
+    sender["id"] = "abcdef12-9999-9999-9999-999999999991"
+    sender["foreground"] = ["codex"]
+    reply_args = ["--reply-to", "Codex ABCDEF12/left"]
+    before = len(calls)
+    code, stdout, _ = run_cli(reply_args, {}, mocked_run)
+    reply = json.loads(stdout)
+    assert code == 0 and reply["complete"]
+    assert reply["sender"]["window"] == UUIDS["other_window"]
+    assert reply["sender"]["session"] == sender["id"]
+    assert reply["sender"]["pane"] == "left"
+    assert reply["sender"]["pane_id"] == sender["surfaces"][0]["paneID"]
+    assert reply["sender"]["harness"] == reply["sender"]["command"] == "codex"
+    assert all(args[0] == "agtermctl" for args, _ in calls[before:])
+
+    for lookup, command in (
+        (["--reply-to", "Grok ABCDEF12/left"], mocked_run),
+        (["--reply-to", "Codex ABCDEF12/right"], mocked_run),
+        (["--reply-to", "Codex FFFFFFFF/left"], mocked_run),
+        (["--reply-to", "Codex 33333333/left"], partial),
+    ):
+        code, stdout, _ = run_cli(lookup, {}, command)
+        reply = json.loads(stdout)
+        assert code != 0 and not reply["complete"] and reply["sender"] is None and reply["errors"]
+
+    unrelated_window_sessions.append({
+        "id": "abcdef12-9999-9999-9999-999999999993", "foreground": ["zsh"],
+    })
+    code, stdout, _ = run_cli(reply_args, {}, mocked_run)
+    reply = json.loads(stdout)
+    assert code != 0 and reply["sender"] is None
+    assert any("ambiguous" in error for error in reply["errors"])

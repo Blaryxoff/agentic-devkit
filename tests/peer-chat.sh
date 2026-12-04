@@ -160,21 +160,25 @@ assert grok.pane == "right" and grok.command == "grok"
 assert grok.empty_cursor_column == 6 and grok.submit == "\r"
 assert chat.parse_args(["--to", "grok", "--stdin"]).to == "grok"
 
-def grok_screen(draft="", busy=False):
+def grok_screen(draft="", busy=False, status=""):
     width = 73
     rows = draft.splitlines() or [""]
     model = " Grok 4.7 (high)" + (" · always-approve" if busy else "") + " ─"
     hints = "  Shift+Tab:mode  │  " + ("Ctrl+c:cancel  │  Ctrl+b:send to bg  │  " if busy else "") + "Ctrl+x:shortcuts"
     if draft:
         hints = "  Enter:" + ("queue" if busy else "send") + "  │  Shift+Enter/Opt+Enter:newline  │  Shift+Tab:mode"
+        if status:
+            hints += "  │  Ctrl+x:shortcuts"
     body = ["  │ ❯ " + rows[0].ljust(width - 3) + "│"]
     body += ["  │   " + row.ljust(width - 3) + "│" for row in rows[1:]]
     return "\n".join(["  ╭" + "─" * width + "╮", *body,
-                      "  ╰" + "─" * (width - len(model)) + model + "╯", "", hints])
+                      "  ╰" + "─" * (width - len(model)) + model + "╯", status, hints])
 
+grok_status = "  grow-place │ dev │ Grok 4.7 │ 76% ctx │ week 69% left · resets Dec 10"
 for busy in (False, True):
     for draft in ("", "a draft", "wrapped first\nwrapped second"):
         assert chat.live_prompt_text(grok, grok_screen(draft, busy)) == draft
+        assert chat.live_prompt_text(grok, grok_screen(draft, busy, grok_status)) == draft
     assert chat.composer_is_empty(grok, "")
     assert not chat.composer_is_empty(grok, "user draft")
 for screen in (
@@ -185,6 +189,9 @@ for screen in (
     grok_screen().replace("╮", "┐"),
     grok_screen().replace("Grok 4.7 (high)", "Grok 4.7 (high) extra"),
     grok_screen("first\nsecond").replace("│   second", "│  second"),
+    grok_screen(status="  Press enter to confirm"),
+    grok_screen(status=grok_status + "\n  Error: unavailable"),
+    grok_screen(status=grok_status + "\n" + grok_status),
 ):
     assert chat.live_prompt_text(grok, screen) is None, screen
 
@@ -496,7 +503,7 @@ class GrokAgterm(FakeAgterm):
 
     def ctl(self, *args, input_text=None):
         if args[:2] == ("session", "text"):
-            return grok_screen(self.draft, self.busy) + self.trailing
+            return grok_screen(self.draft, self.busy, grok_status) + self.trailing
         if args[:2] == ("surface", "cursor"):
             return str(6 + len(self.draft.rsplit("\n", 1)[-1]))
         if args[:2] == ("session", "type"):
@@ -690,6 +697,39 @@ try:
         pass
     else:
         raise AssertionError("coordination accepted the wrong target protocol")
+
+    fake = CoordinationAgterm()
+    fake.node["foreground"] = ["grok"]
+    grok_terminal = GrokAgterm()
+    grok_flags = coordination_flags.copy()
+    grok_flags[grok_flags.index("--to") + 1] = "grok"
+    grok_flags[grok_flags.index("--target-command") + 1] = "grok"
+
+    def grok_coordination_ctl(*args, input_text=None):
+        if args[0] in {"window", "tree"}:
+            return fake.ctl(*args, input_text=input_text)
+        assert args[args.index("--pane-id") + 1] == fake.node["surfaces"][0]["paneID"]
+        assert args[args.index("--target") + 1] == fake.sid
+        assert args[args.index("--window") + 1] == fake.window
+        return grok_terminal.ctl(*args, input_text=input_text)
+
+    chat.ctl = grok_coordination_ctl
+    original_argv, original_stdin = sys.argv, sys.stdin
+    try:
+        message = "verify standalone Grok delivery " * 12
+        sys.argv = [sys.argv[0], *grok_flags]
+        sys.stdin = io.StringIO(message)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            assert chat.run_main(chat.DeliveryProgress()) == 0
+        receipt = json.loads(output.getvalue())
+        assert receipt["coordination"] and receipt["delivery"] == "submitted"
+        assert receipt["sender"]["session"] == fake.sender_node["id"]
+        assert receipt["target"]["session"] == fake.sid and receipt["target"]["harness"] == "Grok"
+        assert grok_terminal.accepted == ["Delivery coordination from Codex 44444444/left: " + message.strip()]
+        assert grok_terminal.events.count("\r") == 1 and not grok_terminal.draft
+    finally:
+        sys.argv, sys.stdin = original_argv, original_stdin
 
     fake = CoordinationAgterm(busy=True)
     chat.ctl = fake.ctl

@@ -105,10 +105,15 @@ CURSOR_EMPTY_PROMPTS = {
 CURSOR_JSON_PREFIX = "JSON peer message: "
 GROK_TOP_RULE_RE = re.compile(r"^  ╭(─{10,})╮\s*$")
 GROK_BOTTOM_RULE_RE = re.compile(r"^  ╰(─{4,} [^╭╮╰╯│]+ ─)╯\s*$")
+GROK_STATUS_RE = re.compile(
+    r"^  [^│]+ │ [^│]+ │ Grok [^│]+ │ \d+% ctx"
+    r"(?: │ week \d+% left · resets [^│]+)?\s*$"
+)
 GROK_HINTS_RE = re.compile(
     r"^  (?:Shift\+Tab:mode\s+│\s+(?:Ctrl\+c:cancel\s+│\s+)?"
     r"(?:Ctrl\+b:send to bg\s+│\s+)?Ctrl\+x:shortcuts"
-    r"|Enter:(?:send|queue)\s+│\s+Shift\+Enter/Opt\+Enter:newline\s+│\s+Shift\+Tab:mode)\s*$"
+    r"|Enter:(?:send|queue)\s+│\s+Shift\+Enter/Opt\+Enter:newline\s+│\s+Shift\+Tab:mode"
+    r"(?:\s+│\s+Ctrl\+x:shortcuts)?)\s*$"
 )
 AGY_PROMPT_RE = re.compile(r"^>[ \u00a0]?(.*?)\s*$")
 AGY_TRAILING_BLOCK_RE = re.compile(
@@ -881,6 +886,8 @@ def grok_live_prompt_text(text: str) -> str | None:
     if not lines or not GROK_HINTS_RE.fullmatch(lines.pop()):
         return None
     while lines and not lines[-1].strip():
+        lines.pop()
+    if lines and GROK_STATUS_RE.fullmatch(lines[-1]):
         lines.pop()
     if not lines:
         return None
