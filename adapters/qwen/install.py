@@ -74,7 +74,7 @@ def install_hooks(root, qwen_dir, server_command):
     pre_cmd = build_pre_command(root, server_command)
     pre_groups = strip_managed(hooks.get("PreToolUse"), MANAGED_PRE_MARKER)
     pre_groups.append({
-        "matcher": "read_file|edit|write_file|run_shell_command|skill",
+        "matcher": "read_file|edit|write_file|notebook_edit|run_shell_command|skill",
         "hooks": [{
             "type": "command",
             "name": "devkit-pre-tool-gate",

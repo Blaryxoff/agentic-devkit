@@ -77,11 +77,17 @@ def run(payload):
 res = run({"session_id": sid, "tool_name": "edit", "tool_input": {"file_path": "/tmp/app.py", "new_string": "x = 1"}})
 assert res.get("hookSpecificOutput", {}).get("permissionDecision") == "deny", f"expected deny before coder: {res}"
 
+res = run({"session_id": sid, "tool_name": "notebook_edit", "tool_input": {"file_path": "/tmp/nb.ipynb", "new_source": "x = 1"}})
+assert res.get("hookSpecificOutput", {}).get("permissionDecision") == "deny", f"expected notebook_edit deny before coder: {res}"
+
 res = run({"session_id": sid, "tool_name": "skill", "tool_input": {"skill": "devkit-coder"}})
 assert res == {}, f"expected allow on skill(devkit-coder): {res}"
 
 res = run({"session_id": sid, "tool_name": "edit", "tool_input": {"file_path": "/tmp/app.py", "new_string": "x = 1"}})
 assert res == {}, f"expected allow after coder activation: {res}"
+
+res = run({"session_id": sid, "tool_name": "notebook_edit", "tool_input": {"file_path": "/tmp/nb.ipynb", "new_source": "x = 1"}})
+assert res == {}, f"expected notebook_edit allow after coder activation: {res}"
 
 res = run({"session_id": sid, "tool_name": "run_shell_command", "tool_input": {"command": "git status"}})
 assert res == {}, f"expected allow on normal shell command: {res}"
@@ -100,5 +106,11 @@ grep -Fq 'paths:' "$PROJECT/.qwen/rules/devkit-laravel.md" || fail "stack rule m
 grep -Fq '"**/*.php"' "$PROJECT/.qwen/rules/devkit-laravel.md" || fail "laravel rule missing php glob"
 [ -L "$PROJECT/.qwen/skills/devkit-architect" ] || fail "laravel stack skill not linked in .qwen/skills"
 grep -Fqx '.qwen/' "$PROJECT/.gitignore" || fail ".qwen/ not added to .gitignore"
+
+# User-authored devkit-*.md rule must never be deleted on re-generate
+printf '# my custom project rule\n' > "$PROJECT/.qwen/rules/devkit-custom.md"
+DEVKIT_PROJECT_ROOT="$PROJECT" bash "$ROOT/bin/devkit-resolve" --adapter=qwen >/dev/null
+grep -Fq '# my custom project rule' "$PROJECT/.qwen/rules/devkit-custom.md" \
+  || fail "user-authored .qwen/rules/devkit-custom.md was deleted"
 
 echo "qwen-adapter: all assertions passed"

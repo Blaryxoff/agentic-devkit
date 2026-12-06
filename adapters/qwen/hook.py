@@ -14,6 +14,7 @@ ALIASES = {
     "read_file": "Read",
     "edit": "Edit",
     "edit_file": "Edit",
+    "notebook_edit": "Edit",
     "write_file": "Write",
     "run_shell_command": "Bash",
 }

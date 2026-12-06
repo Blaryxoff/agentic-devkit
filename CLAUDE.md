@@ -105,8 +105,7 @@ cannot take ("ask the user" when the plan type is unclear, Step 6's interactive 
 file until the user confirms"). Only the skill can run the review-and-apply loop. Removing either registration for that
 skill needs a write tool and a parent relay protocol for the subagent's questions first.
 
-Consequence to keep in mind: a generated short command (`/reviewer-logging`, `/test-case-creator`) routes to
-`Skill(devkit-core--<n>)` — the inline path. Use the subagent when isolation is the point.
+Consequence to keep in mind: invoking `Skill(devkit-core--<n>)` runs the inline path. Use the subagent (`~/.claude/agents/<name>.md`) when isolation is the point.
 
 ### Conduct
 

@@ -42,10 +42,12 @@ Use this skill when the task involves `.pdf` inputs or deliverables. Always veri
 
 ## Mandatory visual verification
 
-After creating, editing, or filling a PDF:
+After creating, editing, or filling a PDF, render affected pages to PNG using `pdftoppm` (or fallback `pypdfium2` / `PyMuPDF` `fitz` when `pdftoppm` is unavailable):
 
 ```bash
 pdftoppm -png -r 150 output.pdf /tmp/pdf-check
+# Fallback if pdftoppm is absent (PyMuPDF):
+# python3 -c "import fitz; [p.get_pixmap(dpi=150).save(f'/tmp/pdf-check-{i+1}.png') for i, p in enumerate(fitz.open('output.pdf'))]"
 ```
 
 Inspect every affected page image (or representative pages for long documents) to confirm text legibility, Cyrillic/Unicode glyphs, margins, table wrapping, and page breaks before delivering the file.
