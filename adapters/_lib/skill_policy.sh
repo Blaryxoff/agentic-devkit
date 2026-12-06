@@ -34,6 +34,12 @@ render_skill_policy() {
       activate_router='`~/.agents/skills/devkit/SKILL.md`.'
       activate_learn='Read `~/.agents/skills/devkit-learn/SKILL.md`.'
       ;;
+    qwen)
+      activate_skill='Qwen Code invokes `skill` with the skill name (e.g. `devkit-coder`) or reads `~/.agents/skills/<name>/SKILL.md`.'
+      activate_coder='Invoke `skill` with `devkit-coder` or read `~/.agents/skills/devkit-coder/SKILL.md`.'
+      activate_router='`skill` with `devkit`.'
+      activate_learn='Invoke `skill` with `devkit-learn`.'
+      ;;
     *)
       echo "ERROR: render_skill_policy: unsupported harness: $harness" >&2
       return 1

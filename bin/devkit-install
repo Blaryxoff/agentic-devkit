@@ -10,7 +10,8 @@
 #                               (stack subagents, hooks, .mcp.json — core is global).
 #   devkit-install --grok       Install Grok hooks and generate its Claude-compatible project stack.
 #   devkit-install --agy        Also run the per-project Antigravity (agy) adapter for CWD.
-#   devkit-install --project=DIR Target project for --cursor/--codex/--claude/--grok/--agy (default: CWD).
+#   devkit-install --qwen       Install Qwen Code rule/hooks and run the per-project Qwen adapter for CWD.
+#   devkit-install --project=DIR Target project for --cursor/--codex/--claude/--grok/--agy/--qwen (default: CWD).
 #
 # Global layout:
 #   $HOME/.claude/skills/devkit-core--<skill>/     symlinks to core skills for Claude
@@ -42,6 +43,7 @@ RUN_CODEX=0
 RUN_CLAUDE=0
 RUN_GROK=0
 RUN_AGY=0
+RUN_QWEN=0
 PROJECT="$(pwd)"
 for arg in "$@"; do
   case "$arg" in
@@ -50,6 +52,7 @@ for arg in "$@"; do
     --claude)    RUN_CLAUDE=1 ;;
     --grok)      RUN_GROK=1 ;;
     --agy)       RUN_AGY=1 ;;
+    --qwen)      RUN_QWEN=1 ;;
     --project=*) PROJECT="${arg#--project=}" ;;
     -h|--help)
       sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'
@@ -918,6 +921,9 @@ fi
 if [ "$RUN_GROK" -eq 1 ] || [ -d "$HOME/.grok" ]; then
   bash "$DEVKIT_HOME/adapters/grok/install"
 fi
+if [ "$RUN_QWEN" -eq 1 ] || [ -d "$HOME/.qwen" ]; then
+  bash "$DEVKIT_HOME/adapters/qwen/install"
+fi
 
 # --- Optional per-project adapters ---
 if [ "$RUN_CURSOR" -eq 1 ]; then
@@ -939,6 +945,10 @@ fi
 if [ "$RUN_AGY" -eq 1 ]; then
   echo ""
   DEVKIT_PROJECT_ROOT="$PROJECT" bash "$DEVKIT_HOME/adapters/agy/generate"
+fi
+if [ "$RUN_QWEN" -eq 1 ]; then
+  echo ""
+  DEVKIT_PROJECT_ROOT="$PROJECT" bash "$DEVKIT_HOME/adapters/qwen/generate"
 fi
 
 echo ""

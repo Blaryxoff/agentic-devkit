@@ -32,6 +32,7 @@ SCRIPTS=(
   peer-chat.sh
   peer-cli-gate.sh
   project-manager.sh
+  qwen-adapter.sh
   resolve.sh
   review-qa.sh
   shellcheck.sh

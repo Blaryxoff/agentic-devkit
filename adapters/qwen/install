@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ADAPTER_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$ADAPTER_DIR/../_lib/resolve.sh"
+source "$ADAPTER_DIR/../_lib/hooks.sh"
+source "$ADAPTER_DIR/../_lib/skill_policy.sh"
+
+QWEN_DIR="${QWEN_HOME:-$HOME/.qwen}"
+SETTINGS_FILE="$QWEN_DIR/settings.json"
+old_commands='[]'
+if [ -f "$SETTINGS_FILE" ]; then
+  old_commands=$(python3 - "$SETTINGS_FILE" "$TOOLKIT_ROOT" <<'PY'
+import json
+from pathlib import Path
+import shlex
+import sys
+
+try:
+    data = json.loads(Path(sys.argv[1]).read_text())
+except (OSError, ValueError):
+    data = {}
+commands = [
+    handler.get("command", "")
+    for group in data.get("hooks", {}).get("PreToolUse", [])
+    for handler in group.get("hooks", [])
+]
+previous = list(commands)
+for command in commands:
+    try:
+        parts = shlex.split(command)
+        if (any(part.endswith("/adapters/qwen/hook.py") for part in parts)
+                and "--require-server-config" in parts):
+            config = parts[parts.index("--server-config") + 1]
+            gate = ["sh", str(Path(sys.argv[2]) / "plugins/core/hooks/dev-server-gate.sh"),
+                    "--config", config, "--require-config"]
+            previous.append(" ".join(shlex.quote(part) for part in gate))
+    except (ValueError, IndexError):
+        continue
+print(json.dumps(previous))
+PY
+  )
+fi
+
+server_command=$(dev_server_gate_command "$TOOLKIT_ROOT" "$old_commands")
+qwen_policy=$(render_skill_policy qwen "$TOOLKIT_ROOT" "$TOOLKIT_ROOT/plugins/core/hooks/skill-eval.txt")
+QWEN_SKILL_POLICY="$qwen_policy" python3 "$ADAPTER_DIR/install.py" "$TOOLKIT_ROOT" "$QWEN_DIR" "$server_command"
