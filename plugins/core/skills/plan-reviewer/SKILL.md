@@ -1,11 +1,10 @@
 ---
 name: devkit-plan-reviewer
 description: >-
-  review a plan document for completeness, correctness, and ralphex format compliance against the codebase and
-  project rules, then propose ready-to-write updates. Invoke ONLY when the user explicitly writes "ralphex", or
-  when the target is a file under `docs/plans/**`. Do NOT invoke for Claude Code's built-in plan mode (`/plan`),
-  for PRD/spec markdown outside `docs/plans/**` when "ralphex" was not written, or for code — code review is
-  devkit-reviewer-deep + devkit-reviewer-business-logic.
+  review a plan for completeness and ralphex compliance against the codebase and project rules, then propose
+  updates. Invoke ONLY when the user writes "ralphex" or the target is under `docs/plans/**`. Do NOT invoke for
+  `/plan`, specs outside `docs/plans/**` without "ralphex", or code (use devkit-reviewer-deep +
+  devkit-reviewer-business-logic).
 claudeSubagent: true
 claudeSubagentTools: Read, Glob, Grep, Bash, WebFetch
 ---

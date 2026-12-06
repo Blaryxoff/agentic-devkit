@@ -1,9 +1,9 @@
 ---
 name: devkit
 description: >-
-  dispatch to the project's stack-specific devkit skills and conduct (Laravel, NestJS, Express, Drizzle, React,
-  Next.js, React Native/Expo, Electron, Vue, Nuxt, Inertia, Tailwind, CSS). Use for stack architecture, design,
-  or implementation when stack skills are not registered. Skip pure git, plan, review, or verify work; core skills handle it.
+  dispatch to stack-specific devkit skills and conduct (Laravel, NestJS, Express, Drizzle, React, Next.js,
+  React Native, Electron, Vue, Nuxt, Inertia, Tailwind, CSS). Use for stack architecture, design, or coding when
+  stack skills are not registered. Skip pure git, plan, review, or verify work.
 ---
 
 # devkit (stack router)

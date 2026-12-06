@@ -1,11 +1,9 @@
 ---
 name: devkit-browser
 description: >-
-  run an immediate browser QA pass — a spot check of one page, section or component, targeted for
-  smoke/regression requests, exhaustive for full/e2e/final ones. Invoke for "test"/"протестируй"/"прокликай",
-  "QA this page", "check this section", "click through the feature", or "does it match the design". Covers
-  roles, viewports, entity lifecycle, validation, control states, UI oracles and design fidelity. Does NOT
-  read ralphex plans or fix code.
+  run a browser QA pass (spot, targeted smoke/regression, or exhaustive e2e). Invoke for
+  "test"/"протестируй"/"прокликай", "QA this page", "check this section", "click through the feature", or "does
+  it match the design". Does NOT read ralphex plans or fix code.
 ---
 
 # QA Tester

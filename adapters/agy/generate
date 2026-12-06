@@ -20,10 +20,10 @@ source "$ADAPTER_DIR/../_lib/resolve.sh"
 source "$ADAPTER_DIR/../_lib/hooks.sh"
 source "$ADAPTER_DIR/../_lib/claude_agents.sh"
 source "$ADAPTER_DIR/../_lib/mcp.sh"
+source "$ADAPTER_DIR/../_lib/skill_policy.sh"
 
 DEVKIT_REF=$(toolkit_home_ref)
-skill_policy=$(< "$ADAPTER_DIR/../../plugins/core/hooks/skill-eval.txt")
-skill_policy=${skill_policy//\{\{DEVKIT_HOME\}\}/$DEVKIT_REF}
+skill_policy=$(render_skill_policy agy "$DEVKIT_REF" "$ADAPTER_DIR/../../plugins/core/hooks/skill-eval.txt")
 
 echo "==> Antigravity (agy) adapter: generating config..."
 echo "    Toolkit: $TOOLKIT_ROOT"

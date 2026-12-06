@@ -1,9 +1,8 @@
 ---
 name: devkit-docker-deploy
 description: >-
-  bootstrap or audit a project's Docker / docker-compose production deployment against the org's deployment
-  conduct and the project's release contract. Use when starting a new dockerized service, hardening an existing
-  one, or reviewing its builds, deployment, migration, health and rollback flow. Covers Laravel and Node.js.
+  bootstrap or audit a project's Docker / docker-compose production deployment (Laravel and Node.js). Use when
+  setting up, hardening, or reviewing container builds, deploys, migrations, healthchecks, and rollback.
 ---
 
 # Docker Deployment — Setup & Audit

@@ -82,14 +82,20 @@ done
 
 grep -qE "kept your own ~/\.claude/output-styles file\(s\) for:.*\bsenior\b" "$out" \
   || fail "no NOTICE naming the kept output style"
-grep -qE "kept your own ~/\.claude/commands file\(s\) for:.*\breviewer-deep\b" "$out" \
-  || fail "no NOTICE naming the kept command"
 
-grep -qF "stale body" "$CMDS/root-cause.md" && fail "a devkit-generated command was not reaped"
-grep -qF "$SENTINEL" "$CMDS/root-cause.md" || fail "the reaped command was not regenerated"
+[ ! -e "$CMDS/root-cause.md" ] || fail "legacy devkit-generated command was not reaped"
 
 [ -e "$CMDS/wrapup.md" ] || fail "the dangling devkit symlink was not repaired"
 grep -qF "Repaired: 1 broken devkit symlink" "$out" || fail "the repair was not reported"
+
+rm -f "$CMDS/wrapup.md"
+printf 'my wrapup override\n' > "$CMDS/wrapup.md"
+HOME="$HOME_DIR" DEVKIT_HOME_DIR="$ROOT" bash "$ROOT/bin/devkit-install" > "$out" 2>&1 \
+  || fail "reinstall with user wrapup command failed"
+[ "$(cat "$CMDS/wrapup.md")" = "my wrapup override" ] \
+  || fail "user-authored command shadowing a shipped command was overwritten"
+grep -qE "kept your own ~/\.claude/commands file\(s\) for:.*\bwrapup\b" "$out" \
+  || fail "no NOTICE naming the kept command"
 
 cursor_style="$HOME_DIR/.cursor/rules/devkit-senior.mdc"
 [ -f "$cursor_style" ] || fail "Cursor Senior communication rule is missing"

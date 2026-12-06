@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Shared harness-specific renderer for plugins/core/hooks/skill-eval.txt.
+# Emits only the activation syntax relevant to the target harness so prompts do
+# not spend tokens explaining other harnesses' skill invocation mechanics.
+
+render_skill_policy() {
+  local harness="$1"
+  local devkit_ref="$2"
+  local template="$3"
+
+  local activate_skill activate_coder activate_router activate_learn
+  case "$harness" in
+    claude)
+      activate_skill='Claude Code calls `Skill(<catalog-slug>)` (directory slugs such as `devkit-core--coder`, not frontmatter names).'
+      activate_coder='Claude Code invokes `Skill(devkit-core--coder)`.'
+      activate_router='`Skill(devkit-core--devkit-router)`.'
+      activate_learn='Claude Code calls `Skill(devkit-core--learn)`.'
+      ;;
+    codex)
+      activate_skill='Codex loads the skill by frontmatter name (e.g. `devkit-coder`).'
+      activate_coder='Codex loads `devkit-coder`.'
+      activate_router='`devkit`.'
+      activate_learn='Codex loads `devkit-learn`.'
+      ;;
+    cursor)
+      activate_skill='Cursor invokes `/<name>` or reads `~/.cursor/skills/<name>/SKILL.md`.'
+      activate_coder='Cursor invokes `/devkit-coder` or reads its skill file.'
+      activate_router='`/devkit`.'
+      activate_learn='Cursor invokes `/devkit-learn` or reads its skill file.'
+      ;;
+    agy)
+      activate_skill='Read the selected skill'\''s `SKILL.md` from `~/.agents/skills/<name>/SKILL.md`.'
+      activate_coder='Read `~/.agents/skills/devkit-coder/SKILL.md`.'
+      activate_router='`~/.agents/skills/devkit/SKILL.md`.'
+      activate_learn='Read `~/.agents/skills/devkit-learn/SKILL.md`.'
+      ;;
+    *)
+      echo "ERROR: render_skill_policy: unsupported harness: $harness" >&2
+      return 1
+      ;;
+  esac
+
+  local rendered
+  rendered=$(< "$template")
+  rendered=${rendered//\{\{DEVKIT_HOME\}\}/$devkit_ref}
+  rendered=${rendered//\{\{ACTIVATE_SKILL\}\}/$activate_skill}
+  rendered=${rendered//\{\{ACTIVATE_CODER\}\}/$activate_coder}
+  rendered=${rendered//\{\{ACTIVATE_ROUTER\}\}/$activate_router}
+  rendered=${rendered//\{\{ACTIVATE_LEARN\}\}/$activate_learn}
+  printf '%s' "$rendered"
+}

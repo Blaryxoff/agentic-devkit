@@ -166,7 +166,8 @@ for harness_home in "$claude_home" "$codex_home"; do
   python3 "$ROOT/tests/peer-review-output.py" "$harness_home/skills/devkit-core--task" "$ROOT"
 done
 assert_link "$claude_home/skills/devkit-core--lunaqa" "$ROOT/plugins/core/skills/lunaqa"
-assert_contains "$claude_home/commands/lunaqa.md" 'Skill(devkit-core--lunaqa)'
+assert_absent "$claude_home/commands/lunaqa.md"
+assert_link "$claude_home/commands/wrapup.md" "$ROOT/plugins/core/commands/wrapup.md"
 python3 - "$ROOT/bin/devkit-model" <<'PY'
 import runpy
 import sys
@@ -197,8 +198,8 @@ for unavailable in [[], [model(other_family)], [model(current), model(future, ef
         raise AssertionError("Unavailable Luna must block instead of silently falling back")
 print("Luna model selection tests passed")
 PY
-assert_contains "$claude_home/commands/nontech.md" 'Skill(devkit-core--nontech)'
-assert_contains "$claude_home/commands/xlsx.md" 'Skill(devkit-core--xlsx)'
+assert_absent "$claude_home/commands/nontech.md"
+assert_absent "$claude_home/commands/xlsx.md"
 for cmd in "$claude_home"/commands/*.md; do
   iconv -f UTF-8 -t UTF-8 < "$cmd" > /dev/null 2>&1 \
     || fail "generated command is not valid UTF-8: $cmd"
@@ -206,20 +207,28 @@ done
 assert_contains "$claude_home/CLAUDE.md" '<!-- devkit-skill-policy:start -->'
 assert_contains "$claude_home/CLAUDE.md" 'Skill selection starts from the catalog metadata.'
 assert_contains "$claude_home/CLAUDE.md" "$ROOT/plugins/core/conduct/learning-capture-gate.md"
+assert_contains "$claude_home/CLAUDE.md" 'Skill(devkit-core--coder)'
 assert_contains "$claude_home/CLAUDE.md" 'Skill(devkit-core--learn)'
-assert_contains "$claude_home/CLAUDE.md" 'Cursor invokes `/devkit-coder`'
+assert_not_contains "$claude_home/CLAUDE.md" 'Cursor invokes `/devkit-coder`'
 assert_not_contains "$claude_home/CLAUDE.md" '{{DEVKIT_HOME}}'
+assert_not_contains "$claude_home/CLAUDE.md" '{{ACTIVATE_'
 assert_contains "$codex_home/AGENTS.md" 'personal codex guidance'
 assert_contains "$codex_home/AGENTS.md" '<!-- devkit-skill-policy:start -->'
 assert_contains "$codex_home/AGENTS.md" 'Skill selection starts from the catalog metadata.'
-assert_contains "$codex_home/AGENTS.md" 'Cursor invokes `/devkit-coder`'
+assert_contains "$codex_home/AGENTS.md" 'Codex loads `devkit-coder`'
+assert_contains "$codex_home/AGENTS.md" 'Codex loads `devkit-learn`'
+assert_not_contains "$codex_home/AGENTS.md" 'Skill(devkit-core--coder)'
+assert_not_contains "$codex_home/AGENTS.md" 'Cursor invokes `/devkit-coder`'
 assert_not_contains "$codex_home/AGENTS.md" '{{DEVKIT_HOME}}'
+assert_not_contains "$codex_home/AGENTS.md" '{{ACTIVATE_'
 assert_contains "$cursor_home/rules/devkit-skill-policy.mdc" 'alwaysApply: true'
 assert_contains "$cursor_home/rules/devkit-skill-policy.mdc" 'Skill selection starts from the catalog metadata.'
 assert_contains "$cursor_home/rules/devkit-skill-policy.mdc" 'Cursor invokes `/devkit-coder`'
 assert_contains "$cursor_home/rules/devkit-skill-policy.mdc" "$ROOT/plugins/core/conduct/learning-capture-gate.md"
 assert_contains "$cursor_home/rules/devkit-skill-policy.mdc" 'Cursor invokes `/devkit-learn`'
+assert_not_contains "$cursor_home/rules/devkit-skill-policy.mdc" 'Skill(devkit-core--coder)'
 assert_not_contains "$cursor_home/rules/devkit-skill-policy.mdc" '{{DEVKIT_HOME}}'
+assert_not_contains "$cursor_home/rules/devkit-skill-policy.mdc" '{{ACTIVATE_'
 assert_contains "$cursor_home/rules/user-authored.mdc" '# keep me'
 assert_contains "$claude_home/settings.json" 'skill-eval.sh'
 assert_contains "$claude_home/settings.json" 'jev-feedback.py'
@@ -349,7 +358,8 @@ assert_contains "$project/AGENTS.md" '### devkit-css'
 assert_contains "$project/AGENTS.md" 'plugins/core/conduct/overview.md'
 # shellcheck disable=SC2088
 assert_contains "$project/AGENTS.md" '~/.claude/agentic-devkit/plugins/core/conduct/learning-capture-gate.md'
-assert_contains "$project/AGENTS.md" 'Cursor invokes `/devkit-learn`'
+assert_contains "$project/AGENTS.md" 'Codex loads `devkit-learn`'
+assert_not_contains "$project/AGENTS.md" 'Cursor invokes `/devkit-learn`'
 assert_not_contains "$project/AGENTS.md" '{{DEVKIT_HOME}}'
 assert_contains "$project/AGENTS.md" 'plugins/laravel/conduct/overview.md'
 assert_not_contains "$project/AGENTS.md" 'plugins/core/conduct/docker-deployment.md'

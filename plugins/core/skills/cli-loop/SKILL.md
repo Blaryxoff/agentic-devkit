@@ -1,10 +1,9 @@
 ---
 name: devkit-cli-loop
 description: >-
-  drive an iterated CLI workflow: clarify the task, ground in real environment data, then emit copy-paste-ready
-  command batches and wait for the user's terminal output between batches. Use when the user is operating a
-  remote or local shell step-by-step — provisioning, ops, db work, deploys, secret-bearing setup — and wants to
-  run the commands themselves.
+  drive an iterated CLI workflow: emit copy-paste command batches grounded in real output and wait between
+  batches. Use when the user runs remote/local shell steps themselves (ops, provisioning, db, deploys,
+  secret-bearing setup).
 ---
 
 # CLI loop (iterated shell workflow)

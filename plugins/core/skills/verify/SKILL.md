@@ -1,9 +1,9 @@
 ---
 name: devkit-verify
 description: >-
-  run the verification loop — lint, typecheck, build, test, security — after implementation changes and report
-  results. Use when asked to verify finished work or test API, worker, backend integration, or native runtime behavior, and as
-  the closing gate of an implementation thread. Does not write the fix for what it finds.
+  run the verification loop (lint, typecheck, build, test, security) after changes and report results. Use when
+  asked to verify finished work, test API/worker/backend/native runtime behavior, or close an implementation
+  thread. Does not write fixes.
 claudeSubagent: true
 claudeSubagentTools: Read, Glob, Grep, Bash
 cursorReadonly: false

@@ -150,8 +150,8 @@ fi
 # --- Update AGENTS.md ---
 SECTION_START="<!-- devkit-toolkit:start -->"
 SECTION_END="<!-- devkit-toolkit:end -->"
-skill_policy=$(< "$ADAPTER_DIR/../../plugins/core/hooks/skill-eval.txt")
-skill_policy=${skill_policy//\{\{DEVKIT_HOME\}\}/$DEVKIT_REF}
+source "$ADAPTER_DIR/../_lib/skill_policy.sh"
+skill_policy=$(render_skill_policy codex "$DEVKIT_REF" "$ADAPTER_DIR/../../plugins/core/hooks/skill-eval.txt")
 
 new_section="${SECTION_START}
 ## devkit-toolkit

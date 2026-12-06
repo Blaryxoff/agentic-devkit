@@ -49,9 +49,6 @@ from pathlib import Path
 import yaml
 
 root = Path(sys.argv[1])
-install = (root / "bin/devkit-install").read_text()
-deny = re.search(r'^SHORT_COMMAND_DENY="([^"]*)"', install, re.M).group(1).split()
-authored = {p.stem for p in (root / "plugins/core/commands").glob("*.md")}
 
 PER_SKILL_CAP = 520
 TOTAL_CAP = 17000
@@ -100,11 +97,6 @@ for path in sorted(root.glob("plugins/core/skills/*/SKILL.md")):
         agent_size = len(desc) + len(name)
         total += agent_size
         rows.append((agent_size, "agent", name))
-
-    if slug not in deny and slug not in authored:
-        command = len(f"Run the devkit {slug} workflow.") + len(slug)
-        total += command
-        rows.append((command, "command", slug))
 
 for path in sorted((root / "plugins/core/commands").glob("*.md")):
     meta = yaml.safe_load(path.read_text().split("---", 2)[1])

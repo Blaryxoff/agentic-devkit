@@ -30,13 +30,13 @@ source "$ADAPTER_DIR/../_lib/resolve.sh"
 source "$ADAPTER_DIR/../_lib/hooks.sh"
 source "$ADAPTER_DIR/../_lib/claude_agents.sh"
 source "$ADAPTER_DIR/../_lib/mcp.sh"
+source "$ADAPTER_DIR/../_lib/skill_policy.sh"
 
 # Conduct paths embedded in generated .mdc use the stable global-clone reference
 # (e.g. ~/.claude/agentic-devkit) so output is identical regardless of where the
 # project sits on disk. Skills are still symlinked by absolute path below.
 DEVKIT_REF=$(toolkit_home_ref)
-skill_policy=$(< "$ADAPTER_DIR/../../plugins/core/hooks/skill-eval.txt")
-skill_policy=${skill_policy//\{\{DEVKIT_HOME\}\}/$DEVKIT_REF}
+skill_policy=$(render_skill_policy cursor "$DEVKIT_REF" "$ADAPTER_DIR/../../plugins/core/hooks/skill-eval.txt")
 
 echo "==> Cursor adapter: generating config..."
 echo "    Toolkit: $TOOLKIT_ROOT"

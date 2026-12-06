@@ -78,20 +78,9 @@ tests/                   Shell test suite — run tests/run-all.sh before pushin
 
 ### Slash commands
 
-- `bin/devkit-install` generates one short Claude command per core skill — `/root-cause`, `/reviewer-deep`,
-  `/reviewer-business-logic`. Each generated file only routes to `Skill(devkit-core--<skill>)`; the workflow stays in
-  `SKILL.md`.
-- Hand-authored commands live at `plugins/core/commands/<name>.md`, are symlinked as-is, and suppress generation for
-  that name (`/wrapup` is one). Author a command only when it needs its own wording, `argument-hint`, or arguments
-  contract.
-- `SHORT_COMMAND_DENY` in `bin/devkit-install` keeps a skill long-form. It holds generic names that collide with harness
-  built-ins or third-party skills (`browser`, `coder`, `design`, `git`, `init`, `jev`, `learn`, `plan`, `release-notes`,
-  `review`, `run`, `verify`, `devkit-router`) and token-gated skills (`plan-creator`, `plan-reviewer` — they require
-  `ralphex`, see `plugins/core/hooks/skill-eval.txt`). `/release-notes` is a Claude Code built-in.
-- A generated command's `description` is a fixed one-liner (`Run the devkit <name> workflow.`), never a copy of the
-  skill description — the skill entry already carries that text in the same metadata block.
-- Files already in `~/.claude/commands/` are never overwritten or deleted unless devkit wrote them; the installer names
-  what it kept.
+- `bin/devkit-install` links only hand-authored commands from `plugins/core/commands/<name>.md` (currently `/wrapup`) and removes legacy devkit-generated short command aliases so `~/.claude/commands/` does not duplicate `~/.claude/skills/`.
+- Author a command only when it needs its own wording, `argument-hint`, or arguments contract.
+- Files already in `~/.claude/commands/` are never overwritten or deleted unless devkit wrote them; the installer names what it kept.
 - Codex has no custom-command directory — there a skill is invoked as `$<frontmatter-name>`.
 - Cursor invokes skills as `/<frontmatter-name>`; its installed skill folder must match that frontmatter name.
 
@@ -230,6 +219,17 @@ bin/devkit-install --agy --project=.
 # Run the shell test suite (hooks, adapters, output style) before pushing
 tests/run-all.sh
 ```
+
+## Agentic-devkit deployment
+
+When asked to `deploy` agentic-devkit, deliver the pushed revision to all of these targets (`git pull --ff-only origin master` then `bash bin/devkit-install` on remote clones):
+
+- This Mac's global clone (`~/.claude/agentic-devkit`, running `bin/devkit-install` to refresh Claude, Codex, Cursor, Grok, and Antigravity `agy`);
+- Every Firebat Incus development container named `dev-*`, as user `dev` at `/home/dev/.claude/agentic-devkit`;
+- Firebat Docker container `hephaestus`, as user `hermes` at `/opt/data/.claude/agentic-devkit` (`HOME=/opt/data`);
+- Ugoos Docker container `domovoy-dev`, as user `dev` at `/home/dev/.claude/agentic-devkit` (symlink to `/projects/agentic-devkit`; Ugoos Codex hooks stay in host-side `/home/dev/.codex/config.toml`).
+
+Never install to the Firebat or Ugoos host account, or to any other Docker service container, unless explicitly named.
 
 ## Adding a New Plugin
 
