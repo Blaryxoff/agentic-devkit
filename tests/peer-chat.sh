@@ -121,7 +121,7 @@ for footer_hints in ("  ← for agents · ? for shortcuts", wrapped_hints, "  �
     assert chat.codex_live_prompt_text(pane("! echo unsafe", " ", *wrapped_footer)) is None
     assert chat.codex_live_prompt_text(pane("› 1. Yes, proceed", "  2. No", " ", *wrapped_footer)) is None
 assert chat.codex_live_prompt_text(pane("› Ask Codex to do anything", " ", wrapped_status, "  623K used · 75.9M in", wrapped_tokens, wrapped_hints)) == "Ask Codex to do anything"
-quotio_status = "  GPT-6.2-Sol high · Context 0% used · Quotio · 5h 34% left · 7d 13% left ·"
+quotio_status = "  Codex Sol high · Context 0% used · Quotio · 5h 34% left · 7d 13% left ·"
 assert chat.codex_live_prompt_text(pane("› Ask Codex to do anything", " ", quotio_status, "  Pro 7d 67% left", "  ← for agents · ? for shortcuts")) == "Ask Codex to do anything"
 assert chat.codex_live_prompt_text(pane("› Ask Codex to do anything", " ", wrapped_status, "  Unrecognised status", wrapped_hints)) is None
 assert chat.codex_live_prompt_text(pane("› Ask Codex to do anything", " ", wrapped_status, wrapped_tokens, "  Press enter to confirm")) is None
@@ -200,7 +200,7 @@ assert agy.pane == "right" and agy.command == "agy"
 assert agy.empty_cursor_column == 2 and agy.submit == "\r"
 assert chat.parse_args(["--to", "agy", "--stdin"]).to == "agy"
 
-def agy_screen(draft="", footer="agentic-devkit (main) │ Gemini 4 Neon (High) │ ctx 25% │ 5h: 97% (3h38m)"):
+def agy_screen(draft="", footer="agentic-devkit (main) │ Gemini Neon (High) │ ctx 25% │ 5h: 97% (3h38m)"):
     rule = "─" * 78
     rows = draft.splitlines() or [""]
     body = ["> " + rows[0] if rows[0] else ">"] + ["  " + row for row in rows[1:]]
