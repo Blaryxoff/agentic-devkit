@@ -16,6 +16,7 @@ SCRIPTS=(
   css-routing.sh
   delivery-peers.sh
   cursor-adapter.sh
+  demo-skill.sh
   grok-adapter.sh
   dev-server-gate.sh
   devkit-update.sh

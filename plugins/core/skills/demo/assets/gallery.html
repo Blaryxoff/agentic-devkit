@@ -11,7 +11,7 @@ main{max-width:1260px;margin:auto;padding:48px 36px 64px}.eyebrow{color:var(--ac
 nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;margin-bottom:48px}nav a{display:flex;gap:14px;align-items:center;text-decoration:none;color:inherit;border:1px solid var(--line);padding:12px 16px;border-radius:12px;font-size:14px}nav a:hover{background:var(--soft);border-color:var(--accent)}nav b{color:var(--accent);font-variant-numeric:tabular-nums}
 section{border-top:1px solid var(--line);padding-top:28px;margin-bottom:44px}section header{display:flex;align-items:flex-start;gap:18px;margin-bottom:20px}.number{display:grid;place-items:center;min-width:44px;height:44px;padding:4px;background:var(--soft);color:var(--accent);border-radius:12px;font-size:18px;font-weight:750}h2{font-size:24px;line-height:1.3;margin:2px 0 8px}header p{margin:0;max-width:880px;opacity:.75}h1,h2,p,figcaption,nav span{overflow-wrap:anywhere}
 .shots{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}figure{margin:0;min-width:0}.shot{display:block;padding:12px;border:1px solid var(--line);background:var(--soft);width:100%;border-radius:16px;cursor:zoom-in;height:420px}.shot:hover{border-color:var(--accent)}.shot img{display:block;width:100%;height:100%;object-fit:contain;border-radius:8px}.count-1 .shot{height:560px}.count-1 figure{max-width:960px}figcaption{font-size:13px;opacity:.8;padding:10px 4px;line-height:1.5}figcaption span{white-space:nowrap;color:var(--accent);margin-left:8px}footer{border-top:1px solid var(--line);padding-top:20px;font-size:13px;opacity:.7}footer:empty{display:none}a{color:var(--accent)}
-dialog{width:min(96vw,1600px);max-width:none;height:94vh;max-height:none;border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--agterm-background,Canvas);color:var(--agterm-foreground,CanvasText)}dialog::backdrop{background:#000b}dialog[open]{display:flex;flex-direction:column}dialog .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}dialog strong{overflow-wrap:anywhere}dialog button{font:inherit;border:1px solid var(--line);border-radius:10px;padding:6px 14px;background:var(--soft);color:inherit;cursor:pointer;flex-shrink:0}dialog .image{flex:1;min-height:0;overflow:auto;text-align:center}dialog img{max-width:100%;height:auto;display:block;margin:0 auto}button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+dialog{width:min(96vw,1600px);max-width:none;height:94vh;max-height:none;border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--agterm-background,Canvas);color:var(--agterm-foreground,CanvasText)}dialog::backdrop{background:#000b}dialog[open]{display:flex;flex-direction:column}dialog .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}dialog .tools{display:flex;align-items:center;gap:6px;flex-shrink:0}dialog strong{overflow-wrap:anywhere}dialog button{font:inherit;border:1px solid var(--line);border-radius:10px;padding:6px 14px;background:var(--soft);color:inherit;cursor:pointer;flex-shrink:0}dialog #zoom-reset{min-width:58px;font-variant-numeric:tabular-nums}dialog .image{flex:1;min-height:0;overflow:auto;text-align:center;user-select:none}dialog img{max-width:100%;height:auto;display:block;margin:0 auto;cursor:zoom-in}dialog .image[data-zoomed="1"] img{cursor:grab}dialog .image[data-dragging="1"] img{cursor:grabbing}button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
 @media(max-width:600px){main{padding:28px 18px}.shot,.count-1 .shot{height:380px}h2{font-size:21px}section header{gap:12px}.bar{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -25,22 +25,172 @@ dialog{width:min(96vw,1600px);max-width:none;height:94vh;max-height:none;border:
 @@SECTIONS@@
 <footer>@@SOURCE@@</footer>
 </main>
-<dialog id="zoom" aria-label="@@SHOT_LABEL@@"><div class="bar"><strong id="caption"></strong><button id="close" type="button">@@CLOSE@@</button></div><div class="image"><img id="full" alt=""></div></dialog>
+<dialog id="zoom" aria-label="@@SHOT_LABEL@@"><div class="bar"><strong id="caption"></strong><div class="tools"><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="zoom-reset" type="button" aria-label="Reset zoom">100%</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="close" type="button">@@CLOSE@@</button></div></div><div class="image"><img id="full" alt="" draggable="false"></div></dialog>
 <script>
 const dialog=document.getElementById('zoom');
-let opener;
-document.querySelectorAll('.shot').forEach(button=>button.addEventListener('click',()=>{
+const stage=dialog.querySelector('.image');
+const full=document.getElementById('full');
+const caption=document.getElementById('caption');
+const closeBtn=document.getElementById('close');
+const zoomIn=document.getElementById('zoom-in');
+const zoomOut=document.getElementById('zoom-out');
+const zoomReset=document.getElementById('zoom-reset');
+const MIN_SCALE=0.5,MAX_SCALE=8,STEP=1.25;
+let opener,scale=1,gestureActive=false,gestureBase=1,lastGestureAt=0,pendingShot=null,pointerX=null,pointerY=null,drag=null;
+function getBaseWidth(){
+  const style=getComputedStyle(stage);
+  const avail=stage.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+  return full.naturalWidth?Math.min(full.naturalWidth,avail):avail;
+}
+function resetZoom(){
+  scale=1;
+  full.style.width='';
+  full.style.maxWidth='';
+  stage.dataset.zoomed='0';
+  stage.dataset.dragging='0';
+  zoomReset.textContent='100%';
+  stage.scrollTop=0;
+  stage.scrollLeft=0;
+}
+function applyZoom(next,clientX,clientY){
+  const clamped=Math.max(MIN_SCALE,Math.min(MAX_SCALE,next));
+  const prev=scale;
+  const stageRect=stage.getBoundingClientRect();
+  const anchorX=Number.isFinite(clientX)?clientX:(Number.isFinite(pointerX)?pointerX:stageRect.left+stage.clientWidth/2);
+  const anchorY=Number.isFinite(clientY)?clientY:(Number.isFinite(pointerY)?pointerY:stageRect.top+stage.clientHeight/2);
+  const prevRect=full.getBoundingClientRect();
+  const offsetX=anchorX-prevRect.left;
+  const offsetY=anchorY-prevRect.top;
+  scale=clamped;
+  if(Math.abs(scale-1)<0.005){
+    scale=1;
+    full.style.width='';
+    full.style.maxWidth='';
+  }else{
+    full.style.maxWidth='none';
+    full.style.width=`${getBaseWidth()*scale}px`;
+  }
+  stage.dataset.zoomed=scale>1?'1':'0';
+  zoomReset.textContent=`${Math.round(scale*100)}%`;
+  if(prev>0&&prevRect.width>0){
+    const nextRect=full.getBoundingClientRect();
+    const ratio=nextRect.width/prevRect.width;
+    stage.scrollLeft+=nextRect.left-(anchorX-offsetX*ratio);
+    stage.scrollTop+=nextRect.top-(anchorY-offsetY*ratio);
+  }
+}
+function openShot(button){
   const source=button.querySelector('img');
   opener=button;
-  document.getElementById('full').src=source.src;
-  document.getElementById('full').alt=source.alt;
-  document.getElementById('caption').textContent=source.alt;
-  dialog.querySelector('.image').scrollTop=0;
-  dialog.showModal();
-  document.getElementById('close').focus();
-}));
-document.getElementById('close').addEventListener('click',()=>dialog.close());
-dialog.addEventListener('close',()=>opener?.focus());
+  full.src=source.src;
+  full.alt=source.alt;
+  caption.textContent=source.alt;
+  resetZoom();
+  if(!dialog.open)dialog.showModal();
+  closeBtn.focus();
+}
+function findShot(target){
+  return target?.closest?.('.shot')||target?.closest?.('figure')?.querySelector?.('.shot')||null;
+}
+function endGesture(){
+  gestureActive=false;
+  pendingShot=null;
+}
+document.querySelectorAll('.shot').forEach(button=>button.addEventListener('click',()=>openShot(button)));
+closeBtn.addEventListener('click',()=>dialog.close());
+zoomIn.addEventListener('click',()=>applyZoom(scale*STEP));
+zoomOut.addEventListener('click',()=>applyZoom(scale/STEP));
+zoomReset.addEventListener('click',resetZoom);
+full.addEventListener('dblclick',event=>{
+  if(scale===1)applyZoom(2,event.clientX,event.clientY);
+  else resetZoom();
+});
+stage.addEventListener('pointerdown',event=>{
+  if(event.button!==0||scale<=1)return;
+  drag={id:event.pointerId,x:event.clientX,y:event.clientY,left:stage.scrollLeft,top:stage.scrollTop};
+  stage.dataset.dragging='1';
+  stage.setPointerCapture?.(event.pointerId);
+});
+stage.addEventListener('pointermove',event=>{
+  if(!drag||event.pointerId!==drag.id)return;
+  stage.scrollLeft=drag.left-(event.clientX-drag.x);
+  stage.scrollTop=drag.top-(event.clientY-drag.y);
+});
+function stopDrag(event){
+  if(!drag||event.pointerId!==drag.id)return;
+  drag=null;
+  stage.dataset.dragging='0';
+}
+stage.addEventListener('pointerup',stopDrag);
+stage.addEventListener('pointercancel',stopDrag);
+window.addEventListener('pointermove',event=>{
+  pointerX=event.clientX;
+  pointerY=event.clientY;
+});
+window.addEventListener('keydown',event=>{
+  if(!dialog.open||event.metaKey||event.ctrlKey||event.altKey)return;
+  if(event.key==='+'||event.key==='='){event.preventDefault();applyZoom(scale*STEP);}
+  else if(event.key==='-'||event.key==='_'){event.preventDefault();applyZoom(scale/STEP);}
+  else if(event.key==='0'){event.preventDefault();resetZoom();}
+});
+window.addEventListener('gesturestart',event=>{
+  if(dialog.open){
+    event.preventDefault();
+    gestureActive=true;
+    gestureBase=scale;
+    lastGestureAt=Date.now();
+    return;
+  }
+  const shot=findShot(event.target);
+  if(shot){
+    event.preventDefault();
+    pendingShot=shot;
+    gestureActive=true;
+    gestureBase=1;
+    lastGestureAt=Date.now();
+  }
+},{passive:false});
+window.addEventListener('gesturechange',event=>{
+  if(!dialog.open&&pendingShot&&event.scale>1.06){
+    openShot(pendingShot);
+    pendingShot=null;
+    gestureBase=1;
+  }
+  if(!dialog.open)return;
+  event.preventDefault();
+  gestureActive=true;
+  lastGestureAt=Date.now();
+  applyZoom(gestureBase*event.scale,event.clientX||undefined,event.clientY||undefined);
+},{passive:false});
+window.addEventListener('gestureend',event=>{
+  if(dialog.open||pendingShot)event.preventDefault();
+  endGesture();
+},{passive:false});
+window.addEventListener('wheel',event=>{
+  if(!event.ctrlKey)return;
+  const delta=event.deltaMode===1?event.deltaY*16:event.deltaY;
+  const clamped=Math.max(-80,Math.min(80,delta));
+  if(!dialog.open){
+    const shot=findShot(event.target);
+    if(!shot||clamped>=0)return;
+    event.preventDefault();
+    openShot(shot);
+    applyZoom(scale*Math.exp(-clamped*0.01),event.clientX,event.clientY);
+    return;
+  }
+  event.preventDefault();
+  if(gestureActive&&Date.now()-lastGestureAt<200)return;
+  gestureActive=false;
+  applyZoom(scale*Math.exp(-clamped*0.01),event.clientX,event.clientY);
+},{passive:false});
+window.addEventListener('blur',endGesture);
+window.addEventListener('resize',()=>{if(dialog.open&&scale!==1)applyZoom(scale);});
+dialog.addEventListener('close',()=>{
+  resetZoom();
+  endGesture();
+  drag=null;
+  opener?.focus();
+});
 dialog.addEventListener('click',event=>{
   const bounds=dialog.getBoundingClientRect();
   if(event.target===dialog&&(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom))dialog.close();
