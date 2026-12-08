@@ -87,7 +87,11 @@ def main():
                 server.extend(["--config", str(args.server_config)])
             if args.require_server_config:
                 server.append("--require-config")
-            commands.extend([["sh", str(ROOT / "plugins/core/hooks/peer-cli-gate.sh")], server])
+            commands.extend([
+                ["sh", str(ROOT / "plugins/core/hooks/peer-cli-gate.sh")],
+                ["sh", str(ROOT / "plugins/core/hooks/delivery-coord-gate.sh")],
+                server,
+            ])
 
         for command in commands:
             result = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True, timeout=12)

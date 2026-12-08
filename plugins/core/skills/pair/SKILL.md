@@ -9,7 +9,7 @@ description: >-
 
 # Pair
 
-> Paths like `plugins/<plugin>/conduct/…` resolve under the devkit clone root (`~/.claude/agentic-devkit` — this
+> Paths like `plugins/<plugin>/…` resolve under the devkit clone root (`~/.claude/agentic-devkit` — this
 > skill's symlink target), not the project root.
 
 Extends the `two-agent-chat` recipe from `umputun/agterm` (MIT). Setup, launch flags and the upstream
@@ -22,7 +22,7 @@ agreement. Two agents converging politely produce nothing.
 When the peer authored the changes under review, complete your own review before sending findings to the peer for rebuttal. Do not ask the author to review its own changes in parallel.
 
 Route publishing-owner discussions and messages beginning `Delivery coordination from ...` through
-[delivery coordination](../git/references/coordination.md). That workflow preserves independent task writers and uses
+`plugins/core/skills/git/references/coordination.md`. That workflow preserves independent task writers and uses
 the sender's dedicated `--coordination` mode; it does not activate this skill's manual split gate or sole-writer rule.
 
 ## Gate

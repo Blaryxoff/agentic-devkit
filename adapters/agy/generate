@@ -188,6 +188,7 @@ agy_hooks=$(translate_hooks_to_agy "$merged_hooks")
 codergate_cmd="sh '$TOOLKIT_ROOT/plugins/core/hooks/coder-gate.sh'"
 commentgate_cmd="sh '$TOOLKIT_ROOT/plugins/core/hooks/comment-gate.sh'"
 peercli_cmd="sh '$TOOLKIT_ROOT/plugins/core/hooks/peer-cli-gate.sh'"
+deliverygate_cmd="sh '$TOOLKIT_ROOT/plugins/core/hooks/delivery-coord-gate.sh'"
 hooks_file="$PROJECT_ROOT/.agents/hooks.json"
 previous_servergate_cmds='[]'
 if [ -f "$hooks_file" ]; then
@@ -197,7 +198,7 @@ servergate_cmd=$(dev_server_gate_command "$TOOLKIT_ROOT" "$previous_servergate_c
 feedback_cmd="python3 '$TOOLKIT_ROOT/plugins/core/hooks/jev-feedback.py' prompt"
 update_cmd="$TOOLKIT_ROOT/bin/devkit-update --if-stale"
 
-agy_hooks=$(inject_agy_edit_gates "$agy_hooks" "$codergate_cmd" "$commentgate_cmd" "$servergate_cmd" "$peercli_cmd")
+agy_hooks=$(inject_agy_edit_gates "$agy_hooks" "$codergate_cmd" "$commentgate_cmd" "$servergate_cmd" "$peercli_cmd" "$deliverygate_cmd")
 agy_hooks=$(echo "$agy_hooks" | jq --arg cmd "$feedback_cmd" '
   .UserPromptSubmit = (
     [(.UserPromptSubmit // [])[] | select((.command // "" | contains("jev-feedback.py")) | not)]

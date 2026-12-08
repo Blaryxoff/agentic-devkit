@@ -249,3 +249,44 @@ with tempfile.TemporaryDirectory() as tmp:
     reply = json.loads(stdout)
     assert code != 0 and reply["sender"] is None
     assert any("ambiguous" in error for error in reply["errors"])
+
+    # Idle shell panes reported via agterm's foregroundShell / splitForegroundShell are skipped cleanly.
+    shell_fixture = {
+        "windows": [{"id": UUIDS["window"]}],
+        "trees": {
+            UUIDS["window"]: {"result": {"tree": {"workspaces": [{"sessions": [
+                {
+                    "id": UUIDS["self_session"], "cwd": str(worktree),
+                    "foreground": ["grok"], "splitForegroundShell": "zsh",
+                    "surfaces": [
+                        {"paneID": UUIDS["self_pane"], "kind": "left"},
+                        {"paneID": UUIDS["peer_pane"], "kind": "right"},
+                    ],
+                },
+                {
+                    "id": UUIDS["peer_session"], "cwd": str(worktree),
+                    "foregroundShell": "/bin/zsh", "splitForeground": ["agy"],
+                    "surfaces": [
+                        {"paneID": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "kind": "left"},
+                        {"paneID": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "kind": "right"},
+                    ],
+                },
+            ]}]}}},
+        },
+    }
+    def mocked_shell_run(args, **kwargs):
+        if args[0] == "agtermctl":
+            if args[1:4] == ["window", "list", "--json"]:
+                return result({"result": {"windows": shell_fixture["windows"]}})
+            if args[1:3] == ["tree", "--json"]:
+                return result(shell_fixture["trees"][args[-1]])
+        return mocked_run(args, **kwargs)
+    code, stdout, stderr = run_cli(
+        ["--repo", str(worktree), "--self-session", UUIDS["self_session"], "--self-pane-id", UUIDS["self_pane"]],
+        {},
+        mocked_shell_run,
+    )
+    shell_report = json.loads(stdout)
+    assert code == 0 and shell_report["complete"], (code, shell_report, stderr)
+    assert shell_report["unresolved"] == [], shell_report["unresolved"]
+    assert len(shell_report["peers"]) == 1 and shell_report["peers"][0]["harness"] == "agy"

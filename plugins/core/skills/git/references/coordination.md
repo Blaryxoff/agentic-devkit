@@ -10,10 +10,11 @@ rule in `devkit-pair`; use the delivery transport below for standalone or cross-
 
 ## 1. Discover before acting
 
-When agterm is available, run the bundled read-only inventory for the actual checkout:
+When agterm is available, run the bundled read-only inventory for the actual checkout before **every** push,
+CI/build rerun tied to a shared destination, and deployment dispatch (an earlier check from before a build wait is stale):
 
 ```text
-python3 <git-skill>/scripts/peers.py --repo <checkout>
+python3 ~/.claude/agentic-devkit/plugins/core/skills/git/scripts/peers.py --repo <checkout>
 ```
 
 The helper enumerates every open window, matches common Git directories and sanitized origin identities, and reports
@@ -24,10 +25,13 @@ Use the reported `self` endpoint only when it matches the caller. Stale inherite
 unresolved result; resolve the actual caller from live evidence and rerun with `--self-session <UUID> --self-pane-id <UUID>`.
 Never use `active`, the first matching session, or an opposite pane as an assumed sender.
 
-Treat the roster as candidates. Read bounded recent output from relevant panes to verify their current task, user
-authorization, completed checks, repository, publishing account, and destination. Exclude reviewers, idle/completed
-tasks, input-blocked sessions, and owners still implementing or checking. Include an eligible owner already monitoring
-a queued or running deployment. Preserve missing/partial inventory as unknown; it is not evidence of no peers.
+Treat the roster as candidates. Read bounded recent output (`agtermctl session text`) from **every** same-repo peer
+pane — never exclude a peer from agterm's `status` (`completed`, idle, or empty) or title alone, because agents waiting
+on a background monitor/watcher for a CI build or deployment stay `completed`/idle between wakes. Verify each peer's
+current task, user authorization, completed checks, repository, publishing account, active watchers/monitors, and
+destination. Exclude reviewers, truly idle/completed tasks (verified from pane text), input-blocked sessions, and owners
+still implementing or checking. Include an eligible owner already monitoring a queued or running build or deployment.
+Preserve missing/partial inventory as unknown; it is not evidence of no peers.
 
 Use native session inventory and steering with receipts outside agterm when available. Record unsupported discovery
 explicitly; inspect authoritative remote delivery records before deciding whether a conflicting destination can proceed.
@@ -47,9 +51,12 @@ environment variable themselves. Do not invent `agtermctl --session` or a top-le
   is not automatically a participant in this push.
 - For a deployment, match the destination environment, tenant/brand/service, and publishing account. Different source
   branches and separate core/theme workflows can still write to the same destination.
-- Inspect authoritative queued/running delivery records and their intended revisions before a dispatch, retry, or
+- Inspect authoritative queued/running delivery records and their intended revisions before a dispatch, retry, rerun, or
   cancellation. A manual workflow's `head_sha` can describe its workflow source; verify the separately requested deploy
   revision or artifact set. Identify the run's owner rather than treating every run under a shared account as yours.
+  When a peer owns an active/queued build or a newer commit on the same target branch supersedes an earlier pending
+  rollout, contact that peer to agree one deploy owner, exact revision (preferring one rollout of a compatible superset
+  revision), and order instead of dispatching back-to-back rollouts.
 - Record each relevant candidate's eligibility or exclusion and the source of that decision. Report no eligible peer
   only after successful discovery and examination; unreadable state or an unanswered owner is not an exclusion.
 
@@ -64,8 +71,8 @@ one paragraph under 600 characters: name the resource, your verified revision/ch
 order decision. Link a private detail file when needed. The script adds the sender label used for replies.
 
 ```text
-python3 <pair-skill>/scripts/peer-chat.py --prepare-message peer-chat-delivery-<unique>.txt
-python3 <pair-skill>/scripts/peer-chat.py --coordination --to <target protocol> --session <target session UUID> --window <target window UUID> --pane <left/right> --pane-id <target pane UUID> --target-command <observed executable> --sender-session <caller session UUID> --sender-window <caller window UUID> --sender-pane <left/right> --sender-pane-id <caller pane UUID> --sender-command <observed executable> --message-file peer-chat-delivery-<unique>.txt
+python3 ~/.claude/agentic-devkit/plugins/core/skills/pair/scripts/peer-chat.py --prepare-message peer-chat-delivery-<unique>.txt
+python3 ~/.claude/agentic-devkit/plugins/core/skills/pair/scripts/peer-chat.py --coordination --to <target protocol> --session <target session UUID> --window <target window UUID> --pane <left/right> --pane-id <target pane UUID> --target-command <observed executable> --sender-session <caller session UUID> --sender-window <caller window UUID> --sender-pane <left/right> --sender-pane-id <caller pane UUID> --sender-command <observed executable> --message-file peer-chat-delivery-<unique>.txt
 ```
 
 Take every endpoint and command from current evidence. A Cursor wrapper can be named `agent`; use that observed name
@@ -83,7 +90,7 @@ Keep each task's writer and branch ownership intact when receiving `Delivery coo
 from the message header across open windows, including senders working in a different repository:
 
 ```text
-python3 <git-skill>/scripts/peers.py --reply-to "Codex 217ADE16/left"
+python3 ~/.claude/agentic-devkit/plugins/core/skills/git/scripts/peers.py --reply-to "Codex 217ADE16/left"
 ```
 
 Use the returned `sender` as the reply target only when `complete` is true and the sender's recent output verifies the

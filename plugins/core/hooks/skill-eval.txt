@@ -8,6 +8,7 @@ Devkit policy:
 - Review/test/QA routing follows `plugins/core/conduct/review-routing.md`: `docs/plans/**` uses plan-reviewer; code or a whole branch uses reviewer-deep plus reviewer-business-logic; "test"/"протестируй" uses browser.
 - `devkit-plan-creator` and `devkit-plan-reviewer` require the literal token `ralphex`, except that a review target under `docs/plans/**` may invoke plan-reviewer. Built-in `/plan` mode invokes neither.
 - When a skill applies, state which one and why, then activate it. When none applies, proceed without mentioning skill evaluation.
+- Before any remote `git push`, CI build rerun, or deployment dispatch in agterm (including standalone deploy requests where `wrapup` was not invoked), run `{{DEVKIT_HOME}}/plugins/core/skills/git/scripts/peers.py --repo <checkout>`, inspect recent pane text of every same-repo peer (including `completed`/idle watcher panes), and follow `{{DEVKIT_HOME}}/plugins/core/skills/git/references/coordination.md`.
 - Before a top-level final response when completed work may have revealed durable project knowledge, apply
   `{{DEVKIT_HOME}}/plugins/core/conduct/learning-capture-gate.md`. When a candidate passes, {{ACTIVATE_LEARN}}
   When the finding is actionable repository work instead, offer a fix or backlog deferral in one line. Otherwise finish

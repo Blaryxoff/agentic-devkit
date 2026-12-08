@@ -115,6 +115,16 @@ def sessions(value):
             yield from sessions(child)
 
 
+def observed_foreground(session, pane):
+    argv = session.get("foreground" if pane == "left" else "splitForeground")
+    if isinstance(argv, list) and argv:
+        return argv
+    shell = session.get("foregroundShell" if pane == "left" else "splitForegroundShell")
+    if isinstance(shell, str) and basename(shell).lower() in SHELLS:
+        return [shell]
+    return []
+
+
 def panes(session):
     surfaces = session.get("surfaces")
     found = set()
@@ -126,9 +136,9 @@ def panes(session):
             if pane not in ("left", "right"):
                 continue
             found.add(pane)
-            yield pane, surface.get("paneID"), session.get("foreground" if pane == "left" else "splitForeground") or [], surface
-    for pane, field in (("left", "foreground"), ("right", "splitForeground")):
-        argv = session.get(field) or []
+            yield pane, surface.get("paneID"), observed_foreground(session, pane), surface
+    for pane in ("left", "right"):
+        argv = observed_foreground(session, pane)
         if argv and pane not in found:
             yield pane, None, argv, {}
 

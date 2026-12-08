@@ -85,9 +85,13 @@ sid = "grok-adapter-" + uuid.uuid4().hex
 fixture = str(root / "fixture.js")
 
 
-def run(tool, inputs, denied):
+def run(tool, inputs, denied, env_extra=None):
     payload = {"sessionId": sid, "toolName": tool, "toolInput": inputs}
-    result = subprocess.run(["python3", str(script)], input=json.dumps(payload), text=True, capture_output=True)
+    env = None
+    if env_extra:
+        import os
+        env = {**os.environ, **env_extra}
+    result = subprocess.run(["python3", str(script)], input=json.dumps(payload), text=True, capture_output=True, env=env)
     output = json.loads(result.stdout) if result.stdout.strip() else {}
     assert result.returncode == 0, (tool, result.stderr)
     assert (output.get("decision") == "deny") == denied, (tool, output)
@@ -99,6 +103,9 @@ run("search_replace", {"file_path": fixture, "old_string": "a", "new_string": "b
 run("search_replace", {"file_path": fixture, "new_string": "// Changed this function to fix the bug\nconst a = 2;"}, True)
 run("run_terminal_command", {"command": "cursor-agent -p 'test'"}, True)
 run("run_terminal_command", {"command": "git status --short"}, False)
+run("run_terminal_command", {"command": "git push origin master"}, True, {"AGTERM_ENABLED": "1"})
+run("run_terminal_command", {"command": f"python3 {root}/plugins/core/skills/git/scripts/peers.py --repo /repo"}, False, {"AGTERM_ENABLED": "1"})
+run("run_terminal_command", {"command": "git push origin master"}, False, {"AGTERM_ENABLED": "1"})
 run("context7__query_docs", {"query": "example"}, False)
 result = subprocess.run(["python3", str(script)], input="not JSON", text=True, capture_output=True)
 assert json.loads(result.stdout)["decision"] == "deny"

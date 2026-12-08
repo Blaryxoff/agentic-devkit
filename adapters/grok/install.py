@@ -90,6 +90,9 @@ start a package, PHP, or Artisan server yourself. The MCP does not create a chec
 only after `projects_status` shows no worktree for that branch, then start the discovered id. When those
 MCP tools are absent, use `devkit-projects status` and `devkit-projects start` instead of inventing a port.
 Keep one writer per checkout and follow devkit-pair's selected-peer and delivery rules for paired work.
+Before any remote `git push`, CI build rerun, or deployment dispatch in agterm (even without `wrapup`), run
+`{root}/plugins/core/skills/git/scripts/peers.py --repo <checkout>`, inspect recent pane text for every same-repo peer
+(including `completed`/idle panes running background monitors), and follow `{root}/plugins/core/skills/git/references/coordination.md`.
 Use the agterm skill to resolve live session and pane identities before terminal actions.
 
 Plan mode is not a shell sandbox. For read-only reviews, use an enforced tool boundary and verify the

@@ -110,7 +110,7 @@ For an explanatory question, answer the question first; do not infer a requested
    Do not run a suite expected to take over two minutes without user confirmation. A focused check may establish a narrow
    fix, but must not be presented as full task acceptance.
 6. **Confirm deployment and fast-test the target.** Apply `plugins/core/conduct/git-commit-workflow.md` §6 before
-   any separately authorized deployment action. Use [the executable coordination procedure](../git/references/coordination.md)
+   any separately authorized deployment action. Use `plugins/core/skills/git/references/coordination.md`
    to discover and contact eligible owners across sessions, including other source refs and already active deliveries.
    That bounded contact belongs to the authorized deployment stage; do not invoke manual pairing or impersonate a supervisor.
    Before drafting or posting any implementation or bugfix report,

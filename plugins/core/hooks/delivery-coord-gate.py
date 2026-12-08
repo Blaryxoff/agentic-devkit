@@ -1,0 +1,325 @@
+import json
+import os
+import re
+import shlex
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[3]
+SHELL_TOOLS = {
+    "Bash", "Shell", "exec_command", "shell_command",
+    "run_command", "run_terminal_command", "run_terminal_cmd",
+    "RunCommand", "Terminal",
+}
+GIT_GLOBAL_VALUE_OPTS = {
+    "-C", "-c", "--git-dir", "--work-tree", "--namespace",
+    "--super-prefix", "--config-env", "--exec-path",
+}
+GIT_PUSH_VALUE_OPTS = {
+    "-o", "--push-option", "--repo", "--receive-pack", "--exec",
+}
+GH_VALUE_OPTS = {"-R", "--repo"}
+DEFAULT_TTL = 300
+
+
+def shell_text(command):
+    output = []
+    delimiters = []
+    for line in command.splitlines():
+        if delimiters:
+            if line.strip() == delimiters[0]:
+                delimiters.pop(0)
+            continue
+        output.append(line)
+        delimiters.extend(re.findall(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z_0-9]*)['\"]?", line))
+    return "\n".join(output)
+
+
+def shell_tokens(command):
+    word = []
+    quote = None
+    escaped = False
+    comment = False
+    for char in shell_text(command):
+        if comment and char != "\n":
+            continue
+        comment = False
+        if escaped:
+            if char == "\n":
+                word.pop()
+            else:
+                word.append(char)
+            escaped = False
+        elif char == "\\" and quote != "'":
+            word.append(char)
+            escaped = True
+        elif quote:
+            word.append(char)
+            if char == quote:
+                quote = None
+        elif char in {"'", '"'}:
+            word.append(char)
+            quote = char
+        elif char == "#" and not word:
+            comment = True
+        elif char.isspace() or char in ";&|()":
+            if word:
+                yield shlex.split("".join(word))[0], False
+                word = []
+            if char == "\n" or char in ";&|()":
+                yield char, True
+        else:
+            word.append(char)
+    if word:
+        yield shlex.split("".join(word))[0], False
+
+
+def unwrap_segment(tokens):
+    while tokens and (
+        re.match(r"^[A-Za-z_][A-Za-z_0-9]*=", tokens[0])
+        or tokens[0] in {"then", "do", "!", "{", "elif"}
+    ):
+        tokens = tokens[1:]
+    while tokens:
+        name = Path(tokens[0]).name
+        if name not in {"env", "nohup", "time", "command", "exec", "sudo"}:
+            break
+        rest = tokens[1:]
+        skip = False
+        cleaned = []
+        for idx, tok in enumerate(rest):
+            if skip:
+                skip = False
+                continue
+            if tok in {"-u", "--unset", "-C", "--chdir", "-g"}:
+                skip = True
+                continue
+            if tok == "--":
+                cleaned = rest[idx + 1:]
+                break
+            if tok.startswith("-") or re.match(r"^[A-Za-z_][A-Za-z_0-9]*=", tok):
+                continue
+            cleaned = rest[idx:]
+            break
+        tokens = cleaned
+    return tokens
+
+
+def is_git_push(args):
+    idx = 0
+    while idx < len(args):
+        tok = args[idx]
+        if tok in GIT_GLOBAL_VALUE_OPTS:
+            idx += 2
+            continue
+        if tok.startswith("-"):
+            idx += 1
+            continue
+        break
+    if idx >= len(args) or args[idx] != "push":
+        return False
+    push_args = args[idx + 1:]
+    if any(tok in {"-h", "--help", "--version", "-n", "--dry-run"} for tok in push_args):
+        return False
+    pos = []
+    skip = False
+    for tok in push_args:
+        if skip:
+            skip = False
+            continue
+        if tok in GIT_PUSH_VALUE_OPTS:
+            skip = True
+            continue
+        if tok == "--":
+            continue
+        if tok.startswith("-"):
+            continue
+        pos.append(tok)
+    if pos and (pos[0].startswith(("/", "./", "../", "file://"))):
+        return False
+    return True
+
+
+def is_gh_delivery(args):
+    if any(tok in {"-h", "--help", "--version"} for tok in args):
+        return False
+    pos = []
+    skip = False
+    for tok in args:
+        if skip:
+            skip = False
+            continue
+        if tok in GH_VALUE_OPTS:
+            skip = True
+            continue
+        if tok.startswith("-"):
+            continue
+        pos.append(tok)
+    return pos[:2] in (["workflow", "run"], ["run", "rerun"])
+
+
+def is_peers_discovery(tokens):
+    if any(tok in {"-h", "--help"} for tok in tokens):
+        return False
+    for idx, tok in enumerate(tokens):
+        if Path(tok).name == "peers.py":
+            rest = tokens[idx + 1:]
+            return any(item == "--repo" or item.startswith("--repo=") for item in rest)
+    return False
+
+
+def is_coord_followup(tokens):
+    if any(tok in {"-h", "--help"} for tok in tokens):
+        return False
+    if Path(tokens[0]).name == "agtermctl":
+        pos = []
+        skip = False
+        for tok in tokens[1:]:
+            if skip:
+                skip = False
+                continue
+            if tok in {"--socket", "--window", "--target", "--pane-id", "--lines"}:
+                skip = True
+                continue
+            if tok.startswith("-"):
+                continue
+            pos.append(tok)
+        if pos[:2] == ["session", "text"]:
+            return True
+    for idx, tok in enumerate(tokens):
+        if Path(tok).name == "peer-chat.py":
+            return "--coordination" in tokens[idx + 1:]
+    return False
+
+
+def inspect_command(command, depth=0):
+    flags = {"delivery": False, "discovery": False, "followup": False}
+    if depth > 8:
+        return flags
+    try:
+        tokens = list(shell_tokens(command))
+    except ValueError:
+        return flags
+    segment = []
+    for token, separator in tokens + [(";", True)]:
+        if not separator:
+            segment.append(token)
+            continue
+        cleaned = unwrap_segment(segment)
+        segment = []
+        if not cleaned:
+            continue
+        name = Path(cleaned[0]).name
+        args = cleaned[1:]
+        if name in {"sh", "bash", "zsh", "fish"}:
+            for idx, tok in enumerate(args):
+                if tok.startswith("-") and "c" in tok and idx + 1 < len(args):
+                    sub = inspect_command(args[idx + 1], depth + 1)
+                    for key in flags:
+                        flags[key] = flags[key] or sub[key]
+                    break
+            continue
+        if name == "git" and is_git_push(args):
+            flags["delivery"] = True
+        elif name == "gh" and is_gh_delivery(args):
+            flags["delivery"] = True
+        elif is_peers_discovery(cleaned):
+            flags["discovery"] = True
+        elif is_coord_followup(cleaned):
+            flags["followup"] = True
+    return flags
+
+
+def marker_path(sid):
+    safe_sid = re.sub(r"[^A-Za-z0-9._-]", "_", str(sid))
+    base = Path(os.environ.get("TMPDIR", tempfile.gettempdir()))
+    return base / f"devkit-delivery-peers-{safe_sid}"
+
+
+def read_timestamp(path):
+    try:
+        return float(path.read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def write_timestamp(path, now):
+    try:
+        path.write_text(f"{now}\n")
+    except OSError:
+        pass
+
+
+def denial_message():
+    peers_script = ROOT / "plugins/core/skills/git/scripts/peers.py"
+    coord_doc = ROOT / "plugins/core/skills/git/references/coordination.md"
+    return (
+        "devkit: run fresh delivery coordination discovery before git push, gh workflow run, or gh run rerun.\n\n"
+        "Run peer discovery in its own command first, then inspect recent pane text for EVERY same-repo peer\n"
+        "(including peers whose agterm status is `completed` or idle — agents waiting on CI/deploy monitors stay idle between wakes):\n\n"
+        f"  python3 {peers_script} --repo <checkout>\n\n"
+        f"Procedure: {coord_doc}"
+    )
+
+
+def check_payload(payload, now=None):
+    if not isinstance(payload, dict):
+        return None
+    if os.environ.get("AGTERM_ENABLED") != "1" and not os.environ.get("AGTERM_SOCKET"):
+        return None
+    tool = payload.get("tool_name", payload.get("toolName", ""))
+    if not isinstance(tool, str):
+        return None
+    if tool and tool.rsplit(".", 1)[-1] not in SHELL_TOOLS:
+        return None
+    sid = payload.get("session_id", payload.get("sessionId", payload.get("conversation_id", "")))
+    if not isinstance(sid, str) or not sid:
+        return None
+    inputs = payload.get("tool_input", payload.get("toolInput", payload.get("input", payload)))
+    if not isinstance(inputs, dict):
+        return None
+    command = inputs.get("command", inputs.get("cmd", inputs.get("CommandLine", "")))
+    if not isinstance(command, str) or not command.strip():
+        return None
+    flags = inspect_command(command)
+    current = time.time() if now is None else now
+    try:
+        ttl = int(os.environ.get("DEVKIT_DELIVERY_GATE_TTL", str(DEFAULT_TTL)))
+    except ValueError:
+        ttl = DEFAULT_TTL
+    marker = marker_path(sid)
+    if flags["delivery"]:
+        recorded = read_timestamp(marker)
+        if recorded is None or (current - recorded) > ttl:
+            return denial_message()
+        return None
+    if flags["discovery"]:
+        write_timestamp(marker, current)
+        return None
+    if flags["followup"]:
+        recorded = read_timestamp(marker)
+        if recorded is not None and (current - recorded) <= ttl:
+            write_timestamp(marker, current)
+    return None
+
+
+def main():
+    if sys.stdin.isatty():
+        print("devkit: delivery-coord-gate.py got a terminal on stdin, not a hook payload — not gating this call", file=sys.stderr)
+        return 0
+    try:
+        payload = json.load(sys.stdin)
+    except (ValueError, OSError):
+        return 0
+    denial = check_payload(payload)
+    if denial:
+        print(denial, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

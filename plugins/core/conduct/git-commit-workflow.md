@@ -48,8 +48,10 @@ Avoid `git commit --amend`. Use `--amend` only when ALL of these hold:
   currently preparing an authorized push to the same repository and Git target under the same publishing account, with
   implementation complete and required local checks passed.
 - Exclude idle sessions, completed tasks, sessions awaiting user input, read-only tasks, and peers still implementing
-  or running local checks. Treat missing, stale, or ambiguous activity or delivery evidence as ineligible. A shared cwd,
-  session title, running agent process, or UI selection (`active`) does not establish delivery readiness.
+  or running local checks — after verifying from recent pane text, never from agterm's `status` (`completed`/idle) or
+  title alone (agents waiting on background CI/deploy watchers show as `completed` or idle between wakes). Treat
+  missing, stale, or ambiguous activity or delivery evidence as ineligible. A shared cwd, session title, running agent
+  process, or UI selection (`active`) does not establish delivery readiness. Re-run discovery before each subsequent push.
 - Contact only eligible peers individually to confirm readiness. Never broadcast readiness probes, type into idle
   composers, or submit queued text to discover whether a session wants to participate. Recheck eligibility before sending
   a follow-up or Enter; a previous probe does not authorize waking an excluded session.
@@ -85,8 +87,9 @@ EOF
 
 ## 6. Shared deployment destinations
 
-- Apply this gate before an authorized deployment dispatch, retry, cancellation, or replacement. A commit/push request
-  does not authorize deployment or peer messages about deployment.
+- Apply this gate before **every** authorized deployment dispatch, build rerun tied to that destination, retry,
+  cancellation, or replacement — including standalone deploy requests where `wrapup` was not invoked, and again after
+  waiting on a CI build or monitor. A commit/push request does not authorize deployment or peer messages about deployment.
 - Follow the [delivery coordination procedure](../skills/git/references/coordination.md) to discover candidates,
   verify eligibility, contact independent owners and obtain their acknowledgments. The authorized deployment workflow
   includes that bounded contact; the transport mode itself grants no deployment or supervisory authority.
@@ -96,12 +99,16 @@ EOF
   not just a branch or workflow name; independent core/theme workflows can write to the same environment. Record run
   IDs, intended revisions, and verified live session/pane owners before acting.
 - Contact only peers whose recent output establishes an authorized delivery to that destination under the same
-  publishing account, with implementation complete and required local checks passed. Include owners already monitoring a queued or running delivery;
+  publishing account, with implementation complete and required local checks passed. Include owners already monitoring a queued or running delivery
+  (read recent pane text for every same-repo peer even when agterm `status` is `completed` or idle, because background
+  watchers leave the pane idle between wakes);
   exclude idle/completed sessions, sessions awaiting input, read-only work, and peers still implementing or checking.
   Apply §4's pinned sender, empty-composer, separate Return, submission verification, and recheck rules to every message.
 - Agree one deploy owner, exact revision or compatible artifact set, and rollout order with each confirmed participant.
-  Reuse a matching active run; serialize different candidates through the project's deployment mechanism and recheck
-  destination state before each dispatch. Never merge source branches merely to coordinate deployment.
+  Reuse a matching active run; when a newer revision on the same target branch supersedes an earlier pending rollout,
+  coordinate to ship one compatible superset rollout when both owners agree; serialize different candidates through the
+  project's deployment mechanism and recheck destination state before each dispatch.
+  Never merge source branches merely to coordinate deployment.
 - Hold the affected destination when an active delivery conflicts and its owner, authorization, or intended order is
   unresolved. Continue independent work; ask the user to settle incompatible target revisions when peers cannot.
   Never cancel, replace, or repeatedly redispatch another session's run to make your candidate win. A cancellation or

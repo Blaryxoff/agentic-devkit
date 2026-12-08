@@ -543,6 +543,21 @@ updated=$(jq --arg cmd "$servergate_cmd" --arg script "dev-server-gate.sh" '
 write_json "$SETTINGS" "$updated" || exit 1
 echo "    Hook:    ~/.claude/settings.json (PreToolUse canonical dev-server gate)"
 
+deliverygate_cmd=$(hook_command delivery-coord-gate.sh)
+updated=$(jq --arg cmd "$deliverygate_cmd" --arg script "delivery-coord-gate.sh" '
+  .hooks //= {} |
+  .hooks.PreToolUse = (
+    ((.hooks.PreToolUse // []) | map(
+      .hooks = ((.hooks // []) | map(select(
+        (.command // "") | contains("plugins/core/hooks/" + $script) | not
+      )))
+    ) | map(select((.hooks | length) > 0)))
+    + [{matcher: "Bash", hooks: [{type: "command", command: $cmd}]}]
+  )
+' "$SETTINGS")
+write_json "$SETTINGS" "$updated" || exit 1
+echo "    Hook:    ~/.claude/settings.json (PreToolUse delivery-coord-gate)"
+
 # --- Global Cursor hooks ---
 CURSOR_HOOKS_FILE="$CURSOR_DIR/hooks.json"
 CURSOR_LEGACY_HOOKS_FILE="$CURSOR_DIR/hooks/hooks.json"
@@ -563,7 +578,7 @@ if [ -f "$CURSOR_HOOKS_FILE" ]; then
   existing_hooks=$(normalize_cursor_hooks "$existing_hooks") || exit 1
   cursor_hooks=$(merge_cursor_hooks_preserving_existing "$cursor_hooks" "$existing_hooks") || exit 1
 fi
-cursor_hooks=$(inject_cursor_edit_gates "$cursor_hooks" "$codergate_cmd" "$commentgate_cmd" "$servergate_cmd" "$peercli_cmd")
+cursor_hooks=$(inject_cursor_edit_gates "$cursor_hooks" "$codergate_cmd" "$commentgate_cmd" "$servergate_cmd" "$peercli_cmd" "$deliverygate_cmd")
 cursor_hooks=$(echo "$cursor_hooks" | jq --arg cmd "$feedback_cmd" --arg script "jev-feedback.py" '
   .beforeSubmitPrompt = (
     [(.beforeSubmitPrompt // [])[] | select((.command // "" | contains($script)) | not)]
@@ -590,6 +605,7 @@ CODEX_CODER_GATE_CMD="$codergate_cmd" \
 CODEX_COMMENT_GATE_CMD="$commentgate_cmd" \
 CODEX_PEER_CLI_GATE_CMD="$peercli_cmd" \
 CODEX_SERVER_GATE_CMD="$servergate_cmd" \
+CODEX_DELIVERY_GATE_CMD="$deliverygate_cmd" \
 CODEX_FEEDBACK_CMD="$feedback_cmd" \
 CODEX_DEVKIT_HOME="$DEVKIT_HOME" \
 python3 - <<'PY'
@@ -605,7 +621,7 @@ config_path = Path(os.environ["CODEX_CONFIG_FILE"])
 legacy_path = Path(os.environ["CODEX_LEGACY_HOOKS_FILE"])
 managed_start = "# devkit-hooks:start"
 managed_end = "# devkit-hooks:end"
-managed_scripts = ("coder-gate.sh", "comment-gate.sh", "dev-server-gate.sh", "peer-cli-gate.sh", "jev-feedback.py")
+managed_scripts = ("coder-gate.sh", "comment-gate.sh", "dev-server-gate.sh", "peer-cli-gate.sh", "delivery-coord-gate.sh", "jev-feedback.py")
 
 
 def toml_value(value):
@@ -767,7 +783,15 @@ matcher = "Bash|Shell|exec_command|shell_command"
 [[hooks.PreToolUse.hooks]]
 type = "command"
 command = {toml_value(os.environ["CODEX_PEER_CLI_GATE_CMD"])}
-statusMessage = "Checking peer CLI stdin"'''
+statusMessage = "Checking peer CLI stdin"
+
+[[hooks.PreToolUse]]
+matcher = "Bash|Shell|exec_command|shell_command"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = {toml_value(os.environ["CODEX_DELIVERY_GATE_CMD"])}
+statusMessage = "Checking delivery peer coordination"'''
 env_body = f'''
 
 [shell_environment_policy.set]
