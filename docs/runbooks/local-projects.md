@@ -60,11 +60,18 @@ For applications with selectable variants, add `profile_env_file`, `profiles`, a
   "profile_env_file": ".env",
   "profile_hooks": [["php", "artisan", "config:clear"]],
   "profiles": {
-    "Platforma": {"set": {"APP_NAME": "Platforma", "TENANCY_ENABLED": "true"}},
-    "Kochfit": {"set": {"APP_NAME": "Kochfit", "TENANCY_ENABLED": "false"}}
+    "Default": {"set": {"APP_NAME": "Shared", "TENANCY_ENABLED": "true", "DEVKIT_PROFILE": "Default"}},
+    "Studio": {
+      "set": {"APP_NAME": "Shared", "TENANCY_ENABLED": "true", "DEVKIT_PROFILE": "Studio"},
+      "links": {"Open": "http://studio.my-app.test", "Admin": "http://studio.my-app.test/admin"}
+    }
   }
 }
 ```
+
+Profiles that share application settings can use a distinct environment value such as `DEVKIT_PROFILE` to persist the selection. A profile's
+`links` replaces the project links returned by the dashboard, CLI and MCP while that profile is selected. Use local origins already
+routed by the application. In worktree templates, profile links can use `{portN}` for the assigned port.
 
 Worktree templates inherit the parent project's `profile_env_file`, `profiles`, and
 `profile_hooks`. When a checkout relies on ignored local files, the template can

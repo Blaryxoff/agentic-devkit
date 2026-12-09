@@ -105,6 +105,35 @@ class ProjectManagerTest(unittest.TestCase):
         for secret in ("private", "hidden", "bearer-value", "auth-secret", "json-secret", "db-secret"):
             self.assertNotIn(secret, output)
 
+    def test_tenant_profiles_select_links_for_the_same_application(self):
+        config_path = self.root / "projects.json"
+        config = json.loads(config_path.read_text())
+        project = config["projects"][0]
+        project["links"] = {"Open": "http://sample.test"}
+        for school in ("Yoga", "Pilates"):
+            origin = f"http://{school.lower()}.sample.test"
+            project["profiles"][school] = {
+                "set": {"APP_NAME": "Platforma", "TENANCY_ENABLED": "true", "DEVKIT_PROFILE": school},
+                "links": {"Open": origin, "Admin": origin + "/admin"},
+            }
+        project["profiles"]["Platforma"]["set"]["DEVKIT_PROFILE"] = "Platforma"
+        config_path.write_text(json.dumps(config))
+        projects = core.load_config(config_path)
+        for school in ("Yoga", "Pilates"):
+            with self.subTest(school=school):
+                result = mcp._call(projects, "project_select_profile", {"project": "sample", "profile": school})
+                self.assertEqual(result["profile"], school)
+                self.assertEqual(result["links"], project["profiles"][school]["links"])
+                self.assertEqual(core._env_values(self.root / ".env")["APP_NAME"], "Platforma")
+        for profile in ("Platforma", "Kochfit"):
+            result = core.select_profile(projects[0], profile)
+            self.assertEqual(result["profile"], profile)
+            self.assertEqual(result["links"], project["links"])
+        project["profiles"]["Yoga"]["links"]["Admin"] = "javascript:alert(1)"
+        config_path.write_text(json.dumps(config))
+        with self.assertRaisesRegex(core.ProjectError, "Invalid links for sample/Yoga"):
+            core.load_config(config_path)
+
     def test_profile_switch_restarts_and_failed_hook_restores_env(self):
         before = core.start(self.project, timeout=5)["services"][0]["pid"]
         switched = core.select_profile(self.project, "Kochfit")
@@ -246,7 +275,8 @@ class ProjectManagerTest(unittest.TestCase):
             "id": "profile-parent", "root": str(repo),
             "services": [{"id": "base", "argv": [sys.executable, "-m", "http.server", str(self.port)], "ports": [self.port]}],
             "profile_env_file": ".env",
-            "profiles": {"Popovichfit": {"set": {"APP_NAME": "Popovichfit", "TENANCY_ENABLED": "false"}}},
+            "profiles": {"Popovichfit": {"set": {"APP_NAME": "Popovichfit", "TENANCY_ENABLED": "false"},
+                                         "links": {"Open": "http://sample.test"}}},
             "worktrees": {"port_base": port, "slot_size": 1, "slots": 1, "env_source": ".env", "shared_paths": ["vendor"],
                            "setup": [[sys.executable, "-c", "from pathlib import Path; Path('vendor').mkdir(exist_ok=True); Path('vendor/checkout.marker').write_text('ok'); Path('setup.marker').write_text('ok')"]],
                            "services": [{"id": "web", "argv": [sys.executable, "-m", "http.server", "{port0}", "--bind", "127.0.0.1"],
@@ -264,7 +294,9 @@ class ProjectManagerTest(unittest.TestCase):
             self.assertTrue((checkout / "vendor" / "checkout.marker").is_file())
             self.assertFalse((repo / "vendor" / "checkout.marker").exists())
             self.assertEqual((checkout / "setup.marker").read_text(), "ok")
-            self.assertEqual(core.select_profile(child, "Popovichfit")["profile"], "Popovichfit")
+            switched = core.select_profile(child, "Popovichfit")
+            self.assertEqual(switched["profile"], "Popovichfit")
+            self.assertEqual(switched["links"], {"Open": "http://sample.test"})
         finally:
             core.stop(child)
 

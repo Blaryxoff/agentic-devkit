@@ -49,6 +49,13 @@ def redact(value):
     return SECRET.sub(r"\1[redacted]", value)
 
 
+def _valid_links(links):
+    return isinstance(links, dict) and all(
+        isinstance(label, str) and isinstance(url, str) and urlsplit(url).scheme in ("http", "https")
+        for label, url in links.items()
+    )
+
+
 def load_config(path=CONFIG_PATH):
     path = Path(path).expanduser()
     try:
@@ -105,7 +112,7 @@ def load_config(path=CONFIG_PATH):
             raise ProjectError(f"Invalid external checks for {identifier}")
         for check in project.get("external", []):
             _validate_check(check)
-        if not isinstance(project.get("links", {}), dict) or any(not isinstance(label, str) or not isinstance(url, str) or urlsplit(url).scheme not in ("http", "https") for label, url in project.get("links", {}).items()):
+        if not _valid_links(project.get("links", {})):
             raise ProjectError(f"Invalid links for {identifier}")
         if not isinstance(project.get("profiles", {}), dict):
             raise ProjectError(f"Invalid profiles for {identifier}")
@@ -116,6 +123,8 @@ def load_config(path=CONFIG_PATH):
                 raise ProjectError(f"Invalid profile: {identifier}/{name}")
             if not isinstance(profile.get("set"), dict) or not profile["set"]:
                 raise ProjectError(f"Profile {identifier}/{name} needs settings")
+            if not _valid_links(profile.get("links", {})):
+                raise ProjectError(f"Invalid links for {identifier}/{name}")
             for key, value in profile["set"].items():
                 if not ENV_KEY.fullmatch(key) or not isinstance(value, str) or "\n" in value or "\r" in value:
                     raise ProjectError(f"Invalid setting in {identifier}/{name}: {key}")
@@ -461,8 +470,8 @@ def _discover_worktrees(parents):
                          "_worktree_source_root": source["root"], "_worktree_registry_key": source["registry_key"],
                          "_worktree_template": settings, "services": [], "links": {}}
                 for key in ("profile_env_file", "profile_hooks", "profiles"):
-                    if key in parent and key not in child:
-                        child[key] = copy.deepcopy(parent[key])
+                    if key in settings or key in parent:
+                        child[key] = copy.deepcopy(settings.get(key, parent.get(key)))
                 if isinstance(slot, int) and not isinstance(slot, bool) and 0 <= slot < settings["slots"]:
                     _materialize_worktree(child, slot)
                 children.append(child)
@@ -752,7 +761,10 @@ def status(project):
     external = [{"id": c.get("id", c.get("url", str(c.get("port")))), "ok": _check(c)} for c in project.get("external", [])]
     states = {s["state"] for s in services}
     overall = "conflict" if "conflict" in states else "stopped" if states == {"stopped"} else "running" if states == {"running"} and all(c["ok"] for c in external) else "degraded"
-    result = {"id": project["id"], "name": project.get("name", project["id"]), "root": project["root"], "state": overall, "services": services, "external": external, "links": project.get("links", {}), "profiles": list(project.get("profiles", {})), "profile": selected_profile(project)}
+    profiles = project.get("profiles", {})
+    profile = selected_profile(project)
+    links = profiles.get(profile, {}).get("links", project.get("links", {}))
+    result = {"id": project["id"], "name": project.get("name", project["id"]), "root": project["root"], "state": overall, "services": services, "external": external, "links": links, "profiles": list(profiles), "profile": profile}
     if project.get("parent_id"):
         result.update(parent_id=project["parent_id"], branch=project["branch"], slot=project["slot"], created_at=project.get("created_at"))
         if project.get("source"):
