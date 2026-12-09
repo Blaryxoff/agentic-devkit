@@ -79,6 +79,9 @@ EOF
 ## 5. Release tag safety
 
 - Before preparing a release or deployment, compare Git refs and the target's existing builds, releases and deployed revision. Reuse matching published artifacts and perform only the remaining authorized steps; a matching version label alone does not prove matching contents.
+- For a request to promote or deploy an existing commit, verify the revision and the supported delivery path for the exact
+  target before editing code. Use an existing supported path when available. If delivery requires a code or workflow
+  change outside the authorized scope, identify the prerequisite and ask before making that change.
 - Publish tags or forge releases only when the user explicitly asks.
 - Abort the release workflow on any failed prerequisite or helper command. Never continue with an empty version, platform, notes value, or target revision.
 - Verify the proposed tag is absent both locally and on the remote before creating it. An existing tag on another history line is still a collision.

@@ -54,6 +54,9 @@ Ownership evidence, strongest first:
 - **Never sweep on the user's behalf.** No `related` path is staged without a yes naming it.
 - A path already dirty **before** this session and edited by it carries mixed hunks; path-level staging cannot separate them. Report the mix and let the user decide.
 - Deleted and unmerged paths are leftovers too. Resolve or report them; never resolve a conflict blind.
+- When asked to reconcile leftover edits, verify the target branch against its remote and compare the actual hunks
+  and their purpose against that revision. If shipped from another checkout, check the delivery commit too. Record
+  which hunks are duplicates and which still fix a present problem. Apply the ownership and cleanup rules to each action.
 - Sweep debris inside the code you wrote: debug prints, commented-out code, TODO markers you introduced, disabled tests.
 - Never drop anything without explicit confirmation.
 
