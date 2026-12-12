@@ -129,7 +129,21 @@ def classify(prompt: str) -> tuple[float, float, str, float]:
         "questions": {
             "intent": {
                 "type": "choice",
-                "instructions": "Classify this message itself, not complaints quoted inside it. A direct operator correction or request to investigate/fix their coding assistant's failure is direct_feedback. A copied deployment status, coordination handoff, ordinary work assignment, or delegated read-only investigator brief reporting what 'the user says' is task_or_relay. 'Investigate in parallel why devkit rules were not injected and fix that' is direct_feedback; 'Read-only investigation. The user says rules were not injected. Return findings; do not edit' is task_or_relay. Operator-approved coordination instructions about deploy owners/runs are task_or_relay, not feedback merely because they mention earlier failures.",
+                "instructions": (
+                    "Classify this message itself, not complaints quoted inside it. A direct operator correction, "
+                    "reusable preference about how the assistant should work, or request to fix its reported failure is direct_feedback. "
+                    "A routine request to install, update, configure, or verify agent integrations is task_or_relay "
+                    "when it identifies no defect or behavior to change. 'Check that the updated terminal's agent hooks "
+                    "are installed' is task_or_relay; 'The terminal updater left the agent hooks pointing at missing scripts' "
+                    "is direct_feedback. Fixing the merge conflict on a particular project branch is task_or_relay "
+                    "even if the user quotes the assistant's diagnosis. 'When I ask you to open a protected page, sign in first' "
+                    "is direct_feedback. A copied deployment status, coordination handoff, ordinary work assignment, "
+                    "or delegated read-only investigator brief reporting what 'the user says' is task_or_relay. "
+                    "'Investigate in parallel why devkit rules were not injected and fix that' is direct_feedback; "
+                    "'Read-only investigation. The user says rules were not injected. Return findings; do not edit' "
+                    "is task_or_relay. Operator-approved coordination instructions about deploy owners/runs are "
+                    "task_or_relay, not feedback merely because they mention earlier failures."
+                ),
                 "criteria": {
                     "direct_feedback": "The operator directly corrects the coding assistant or states a reusable workflow preference",
                     "task_or_relay": "An ordinary task, delegated investigation brief, or relayed coordination/status message",
@@ -137,11 +151,19 @@ def classify(prompt: str) -> tuple[float, float, str, float]:
             },
             "target": {
                 "type": "choice",
-                "instructions": "Classify the object the user wants corrected. The coding assistant and its development tools are assistant; the application it develops is product. A coding-agent hook that blocks commands is assistant. A recruiter bot that forgets answers or cannot reschedule is product, even if its prompt or memory needs fixing. Asking a subagent to fix a product does not change the target. Use other if unclear; frustration or WTF alone supplies no evidence.",
+                "instructions": (
+                    "Classify the object the user wants corrected. The coding assistant and its development tools are assistant; "
+                    "the application it develops is product. A coding-agent hook that blocks commands and an instruction "
+                    "for the assistant to sign in when opening pages are assistant. A recruiter bot that forgets answers "
+                    "or cannot reschedule is product, even if its prompt or memory needs fixing. A request to reconcile "
+                    "the contents or history of specific project branches is other. A correction to how the assistant "
+                    "chooses branches or handles merges across tasks is assistant. Asking a subagent to fix a product "
+                    "does not change the target. Use other if unclear; frustration or WTF alone supplies no evidence."
+                ),
                 "criteria": {
                     "assistant": "Coding-assistant behavior or development tooling: skills, peer chat, git worktrees, authorization checks, harness hooks, or agent instructions",
                     "product": "Application runtime behavior: recruiter/candidate conversations, chatbot prompts or memory, business rules, UI, data, or integrations",
-                    "other": "An external service, ordinary task request, or unclear target",
+                    "other": "An external service, project-specific branch or merge work, ordinary task request, or unclear target",
                 },
             },
             "feedback": {
@@ -160,11 +182,23 @@ def classify(prompt: str) -> tuple[float, float, str, float]:
         "questions": {
             "reusable": {
                 "type": "noul",
-                "instructions": "If this prompt is feedback about this AI assistant, could a reusable change to its personal instructions, skills, hooks, or memory plausibly reduce recurrence across future sessions? Task-specific code/data/content corrections are no. A recurring planning, completeness, coordination, or scope-understanding failure is yes.",
+                "instructions": (
+                    "If this prompt is feedback about this AI assistant, could a reusable change to its personal "
+                    "instructions, skills, hooks, or memory plausibly reduce recurrence across future sessions? "
+                    "A defect in a shared agent hook or installer can recur even if reported once. "
+                    "Task-specific code/data/content corrections are no. A recurring planning, completeness, "
+                    "coordination, or scope-understanding failure is yes."
+                ),
             },
             "repair_area": {
                 "type": "choice",
-                "instructions": "Which coding-assistant resource should be investigated for this reusable workflow feedback? Branch/worktree, approval, and communication preferences belong to guidance; an explicitly named skill belongs to skill; coding-agent harness hooks belong to hook. Select the best investigation area without requiring proof of the root cause. Choose other for product feedback or when no coding-assistant resource is implicated.",
+                "instructions": (
+                    "Which coding-assistant resource should be investigated for this reusable workflow feedback? "
+                    "Branch/worktree, approval, communication, and browser handoff preferences belong to guidance. "
+                    "An explicitly named skill belongs to skill; coding-agent harness hooks belong to hook. "
+                    "Select the best investigation area without requiring proof of the root cause. "
+                    "Choose other for product feedback or when no coding-assistant resource is implicated."
+                ),
                 "criteria": AREAS,
             },
         },
