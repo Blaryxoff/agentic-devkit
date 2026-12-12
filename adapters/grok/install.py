@@ -22,7 +22,8 @@ def write_file(path, content):
 
 def is_managed(command):
     try:
-        return any(value.endswith(("/adapters/grok/hook.py", "/plugins/core/hooks/jev-feedback.py"))
+        return any(value.endswith(("/adapters/grok/hook.py", "/plugins/core/hooks/jev-feedback.py",
+                                   "/plugins/core/hooks/browser-cleanup.py"))
                    for value in shlex.split(command))
     except ValueError:
         return False
@@ -58,6 +59,12 @@ def install(root, grok_home, server_command):
     hooks.setdefault("UserPromptSubmit", []).append({"hooks": [{
         "type": "command", "command": " ".join(shlex.quote(value) for value in feedback), "timeout": 15,
     }]})
+    cleanup = ["python3", str(root / "plugins/core/hooks/browser-cleanup.py")]
+    cleanup_command = " ".join(shlex.quote(value) for value in cleanup)
+    for event in ("Stop", "SessionEnd"):
+        hooks.setdefault(event, []).append({"hooks": [{
+            "type": "command", "command": cleanup_command, "timeout": 5,
+        }]})
 
     agents_file = grok_home / "AGENTS.md"
     current = agents_file.read_text() if agents_file.exists() else ""

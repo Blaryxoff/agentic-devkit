@@ -3,12 +3,16 @@ name: devkit-browser
 description: >-
   run a browser QA pass (spot, targeted smoke/regression, or exhaustive e2e). Invoke for
   "test"/"протестируй"/"прокликай", "QA this page", "check this section", "click through the feature", or "does
-  it match the design". Does NOT read ralphex plans or fix code.
+  it match the design". Also use to open a local or staging page for the user. Does NOT read ralphex plans or fix code.
 ---
 
 # QA Tester
 
 > Paths like `plugins/<plugin>/conduct/…` resolve under the devkit clone root (`~/.claude/agentic-devkit` — this skill's symlink target), not the project root.
+
+For a request to open a page for the user, resolve the local target through the canonical server workflow when it applies,
+then complete [Browser handoff](../../conduct/runtime-configuration.md#browser-handoff). Run a QA pass when the user
+also requests verification of the feature.
 
 Act as a **QA lead**: derive the test matrix directly from the supplied scope, classify the pass as spot, targeted or exhaustive per `plugins/core/conduct/browser-qa-rules.md` §1, and execute it in a real browser. Return findings in this conversation; keep temporary lane results outside the repository under §12.6. Preserve application source and leave fixes to a separately authorised coding workflow.
 
@@ -65,7 +69,7 @@ original exhaustive ledger and retain its declared pass mode through completion.
 5. **Adjudicate.** The invoking agent applies the evidence gate above and decides disputed cells: confirmed finding, false positive, needs one named follow-up cell, or genuinely blocked with the missing prerequisite.
    Apply `browser-qa-rules.md` §7.2–§7.4 for issue eligibility, severity and confirmation, then §7.5 for failure classification; give the reviewer
    the canonical rules and expectation sources. Visual candidates also require `browser-ui-oracles.md` §3.4.
-6. **Cleanup audit.** Verify every executor reported exact Chrome and dedicated MCP/watchdog cleanup per §10 and no completed lane owns a live process tree. Reconcile the fixture ownership manifest and database/resource disposition under §10.2 after every outcome; preserve production, unknown connections and unowned/shared data. For Codex browser-client, verify that every pre-existing tab remained inspection-only unless the user explicitly authorised a named tab, and that no unrelated tab was closed, navigated, signed out, or cleared. Verify that only servers started by this QA pass were stopped. Never glob-kill Chrome or MCP; follow §11 when ownership is ambiguous.
+6. **Cleanup audit.** Close the lead's owned browser and verify every executor reported exact Chrome and dedicated MCP/watchdog cleanup per §10. Apply this after every outcome, including spot passes and lanes that ended during preflight. Reconcile the fixture ownership manifest and database/resource disposition under §10.2 after every outcome; preserve production, unknown connections and unowned/shared data. For Codex browser-client, verify that every pre-existing tab remained inspection-only unless the user explicitly authorised a named tab, and that no unrelated tab was closed, navigated, signed out, or cleared. Verify that only servers started by this QA pass were stopped. Never glob-kill Chrome or MCP; follow §11 when ownership is ambiguous.
 7. **Report in chat.** Reconcile component revision/configuration signals before acceptance under `runtime-qa-evidence.md` §2; partition changed-build results and leave affected unknowns unverified. Emit every confirmed finding inline per `browser-qa-rules.md` §7, followed by the completion block below and the per-case results or evidence references required by `runtime-qa-evidence.md` §3. Keep reports in chat. Store dispatched executor results only in a pass-owned temporary directory outside the repository, which you ingest and delete (`browser-qa-rules.md` §12.6).
 
 ## Output
@@ -73,7 +77,7 @@ original exhaustive ledger and retain its declared pass mode through completion.
 A spot pass ends with one line instead of the block below:
 
 ```
-Spot QA · <root selector> on <route> · <viewports> · provenance: <scoped run/method/pins/evidence reference> · oracles: <keys> · <N findings | clean> · not covered: <dimensions>
+Spot QA · <root selector> on <route> · <viewports> · provenance: <scoped run/method/pins/evidence reference> · oracles: <keys> · <N findings | clean> · cleanup: <result> · not covered: <dimensions>
 ```
 
 Targeted and exhaustive passes end with this block in the agent response (findings listed above it, grouped by severity):

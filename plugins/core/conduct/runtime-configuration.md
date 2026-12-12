@@ -34,3 +34,9 @@ Apply the manager requirements below only where the operator or project explicit
 - Prefer MCP `projects_status` and `project_start` when available; use `devkit-projects status/start` when MCP tools are not exposed or the user explicitly selects the CLI. Use only the manager for startup; on a Herd Mac preserve the registered `.test` route and DBngin database. Repair an unavailable manager or missing shared registry before proceeding; do not fall back to raw package commands, alternate ports or temporary copies.
 - Reuse a running service only when its checkout/revision and API/environment profile match the intended work. A wrong branch or API lane blocks that acceptance check. Register an approved isolated variant or worktree with the manager's service template, reserved ports and origin first. A device bridge such as Android's host alias may target that registered runtime without creating another server.
 - Before starting a temporary QA/worktree runtime, record its exact manager ID, checkout, profile, owning task/run, whether it was already running, and teardown action in the run's cleanup ledger. Stop only task-started services through the manager on success, failure or interruption; scripts use an exit trap. Verify stopped state before handoff, or record the user's explicit retention decision and new owner. Manager registration alone does not authorize indefinite retention. Never sweep unrelated processes by name or port range.
+
+## Browser handoff
+
+When asked to open a local or staging page for the user, use a browser surface that can show it to them. Sign in to any
+protected target through the project's authorized test login flow. Verify the requested route and expected role in that
+same tab, bring it to the foreground using the browser's focus action, and leave it open for the user.

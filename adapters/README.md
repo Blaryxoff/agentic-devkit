@@ -140,14 +140,13 @@ Event name mapping:
 |-------------|--------|-------|
 | `PreToolUse` | `preToolUse` | `[[hooks.PreToolUse]]` in `~/.codex/config.toml` |
 | `PostToolUse` | `postToolUse` | instruction-based |
-| `Stop` | `stop` | instruction-based |
+| `Stop` | `stop` | `[[hooks.Stop]]` in `~/.codex/config.toml` |
 | `UserPromptSubmit` | `beforeSubmitPrompt` | `[[hooks.UserPromptSubmit]]` in `~/.codex/config.toml` |
 | `Notification` | _(no equivalent)_ | instruction-based |
 | `SubagentStop` | _(no equivalent)_ | _(no equivalent)_ |
 
-Codex supports native `PreToolUse` hooks: `bin/devkit-install` writes the coder, comment and canonical dev-server gates into
-`~/.codex/config.toml` as part of the global install. Everything else the Codex adapter still embeds as instructions in
-the project's `AGENTS.md`.
+The global installer writes native Codex tool gates and the isolated browser cleanup hooks to `~/.codex/config.toml`.
+The project adapter writes its instructions to the project's `AGENTS.md`.
 
 ### Environment variables
 

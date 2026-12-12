@@ -75,14 +75,16 @@ dimensions have evidenced outcomes, finish QA with the confirmed findings; findi
    independent lanes. Probe required capabilities before execution. A missing capability does not waive evidence.
    Move the entire dependent lane to a capable surface when the user's explicit choice permits it, or report it blocked.
 
-A request to **show a screenshot** stays on the selected surface and returns captured evidence in chat; it does not require
-a headed browser. A request to **open the page in my Chrome**, **let me watch**, or otherwise show a live visible browser
-selects external Codex Bridge explicitly. If Bridge is unavailable, report that exact surface unavailable rather than
-restarting chrome-devtools without `--headless`.
+A request to **show a screenshot** stays on the selected surface and returns captured evidence in chat.
+When the user wants to **watch QA** and the project has a headed isolated chrome-devtools launcher, use that launcher
+and close its browser after the pass. A request to **open the page in my Chrome** selects external Codex Bridge.
 
-For every chrome-devtools lane, snapshot the Chrome profile directories per §2.8 **first** — the reachability call launches
-Chrome — then verify reachability (`list_pages`) and immediately take the §2.8 delta. For every browser-client lane,
-complete §2.9 before acting.
+Finish non-browser preflight before the first chrome-devtools call. For a single lane with a known target and a verified
+isolated launcher, take the §2.8 profile snapshot, then open the target with `new_page` as the first browser call.
+Use the returned page list and immediately take the §2.8 delta. If the newly created browser also contains its original
+`about:blank` tab, close that exact tab once the target tab is open. Preserve tabs in any browser with unproven ownership.
+For parallel lanes, complete the §10.7 ownership handshake before opening the target. A browser launched during the
+handshake needs cleanup even if the lane stops before navigation. For browser-client lanes, complete §2.9 before acting.
 
 2.2. Discover the intended environment and exact base origin from the user's scope, env, README, or project config;
 record both before browser work. Apply `runtime-qa-evidence.md` §§1–2 for repository and relevant component revisions,
@@ -114,7 +116,9 @@ lane when its target origin, credentials, fixture mutations and assertions are u
 exploratory QA and user actions on the selected surface; a passing suite does not replace its uncovered browser cells.
 If the selected surface's connection is unavailable, recover that connection or report the lane blocked under §11.5.
 
-2.7. chrome-devtools MCP: per-project `.mcp.json` / `.cursor/mcp.json` (from `devkit-install --claude|--cursor`) overrides the global entry. Current adapters pass `--headless --isolated`, keeping Chrome in the background and giving every server a throwaway profile. `devkit-install` normalises an existing Codex `~/.codex/config.toml` chrome-devtools entry to the same defaults. Configs generated before that change may omit `--headless` or pin a fixed `--userDataDir=~/.cache/chrome-devtools-mcp/profiles/<project>`; regenerate them rather than working around a visible window or profile collision (§11).
+2.7. chrome-devtools MCP defaults use `--headless --isolated`. The project entry can override the global entry and
+keep `--isolated` with a visible browser. Project MCP sync preserves that choice. Reconnect the MCP server after
+changing launcher arguments. For fixed-profile collisions, follow §11.
 
 2.8. Identify this pass's Chrome profile, so §10.3 can close exactly that instance. Run step 1 before the first chrome-devtools call of the pass; run step 2 immediately after it. The one new directory is this pass's profile — `--isolated` places it at `$TMPDIR/puppeteer_dev_chrome_profile-<random>`, and Chrome runs with it as `--user-data-dir`.
 
@@ -123,7 +127,7 @@ Pick a `$PASS` slug unique to this QA pass (scope name + start time). `$TMPDIR` 
 Strip the trailing slash from `$TMPDIR` (macOS sets one). A path recorded as `…/T//puppeteer_…` never matches Chrome's own `--user-data-dir=…/T/puppeteer_…`, and §10.3 silently kills nothing. Snapshot and delta must use the same normalised prefix, or every existing profile reads as new.
 
 ```bash
-# 1. BEFORE the first chrome-devtools call (§2.1) — Chrome launches on that call
+# 1. Before the first chrome-devtools call (§2.1)
 tmp="${TMPDIR:-/tmp}"; tmp="${tmp%/}"; PASS="<scope>-<HHMMSS>"
 ls -d "$tmp"/puppeteer_dev_chrome_profile-* 2>/dev/null | sort > "$tmp/devkit-qa-chrome-before.$PASS"
 
@@ -538,6 +542,10 @@ under this skill. If a click's effects are uncertain, treat it as a mutation and
 10.2. Apply [test-implementation.md](./test-implementation.md#data-ownership-and-cleanup) → **Data ownership and cleanup** after every outcome. Dispose of exact run-owned dedicated non-production databases only through their authorised lifecycle; leave seeded append-only records in shared databases unless the project ships an explicit safe cleanup command scoped to the recorded IDs. Revalidate connection/environment immediately before teardown. Report retained IDs, failed cleanup and orphaned manifests; never sweep databases by prefix or age.
 
 10.3. Close this pass's isolated chrome-devtools Chrome as the final action for that surface. chrome-devtools MCP has no browser-close tool (`close_page` refuses the last page) and the Chrome subprocess is reaped only when its MCP server exits, so a pass that skips this leaves a Chrome instance running for the rest of the session. Signal exactly one process: the Chrome **browser** process owning this pass's profile. Its helpers exit with it, and the MCP server is untouched.
+
+The installed terminal lifecycle hook is a fallback for the standard isolated launcher in Claude Code, Grok Build, and
+single-session Codex CLI. It closes a browser only when the hook and the exact Chrome/MCP process tree have the same
+verified terminal owner. Run pass cleanup in all harnesses, including those with no hook or a shared owner.
 
 Substitute the literal path from §2.8 for `<profile>`. Run the steps in order and stop if any check fails.
 

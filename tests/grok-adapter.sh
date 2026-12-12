@@ -48,6 +48,11 @@ jq -e '[.hooks.PreToolUse[].hooks[].command | select(contains("adapters/grok/hoo
   || fail "managed gate was duplicated"
 jq -e '[.hooks.UserPromptSubmit[].hooks[].command | select(contains("jev-feedback.py"))] | length == 1' "$hooks" >/dev/null \
   || fail "managed feedback was duplicated"
+for event in Stop SessionEnd; do
+  jq -e --arg event "$event" \
+    '[.hooks[$event][].hooks[].command | select(contains("browser-cleanup.py"))] | length == 1' "$hooks" >/dev/null \
+    || fail "expected one browser cleanup hook for $event"
+done
 jq -e '[.hooks.UserPromptSubmit[].hooks[].command | select(. == "user-prompt-hook")] | length == 1' "$hooks" >/dev/null \
   || fail "user prompt hook was lost"
 [ ! -e "$HOME_DIR/.grok/trusted_folders.toml" ] || fail "install silently trusted projects"

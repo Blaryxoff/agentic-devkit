@@ -124,12 +124,41 @@ DEVKIT_PROJECT_ROOT="$project" bash -c '
   index=$(jq -n --arg dir "$2" '\''{fixture:{_dir:$dir,paths:{mcpServers:".mcp.json"}}}'\'')
   sync_project_mcp_servers "$index" fixture
 ' _ "$ROOT" "$TMP_DIR/plugin" >/dev/null
-jq -e '.mcpServers["default-only"].command == "plugin-default" and .mcpServers.conflict.command == "cursor-conflict" and (.mcpServers["chrome-devtools"].args | index("--isolated"))' "$project/.mcp.json" >/dev/null
-bash -c '
-  source "$1/adapters/_lib/mcp.sh"
-  apply_chrome_devtools_profile '\''{"chrome-devtools":{"command":"npx","args":["-y","chrome-devtools-mcp@latest","--browserUrl=http://localhost:9222","--headless=false"]}}'\''
-' _ "$ROOT" | jq -e '."chrome-devtools".args == ["-y","chrome-devtools-mcp@latest","--browserUrl=http://localhost:9222","--headless=false"]' >/dev/null
+jq -e '.mcpServers["default-only"].command == "plugin-default" and .mcpServers.conflict.command == "cursor-conflict"
+  and .mcpServers["chrome-devtools"].args == ["-y","chrome-devtools-mcp@latest","--headless","--pageIdRouting","--isolated"]' "$project/.mcp.json" >/dev/null
 
+python3 - "$ROOT" "$TMP_DIR" <<'PY'
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tomllib
+
+helper = Path(sys.argv[1]) / "adapters/_lib/mcp.py"
+fixture = Path(sys.argv[2])
+headed = ["-y", "chrome-devtools-mcp@latest", "--experimentalPageIdRouting", "--isolated"]
+headless = ["-y", "chrome-devtools-mcp@latest", "--headless", "--pageIdRouting", "--isolated"]
+custom = ["-y", "chrome-devtools-mcp@latest", "--browserUrl=http://localhost:9222", "--headless=false"]
+for name, source, args in (
+    ("canonical", ".mcp.json", headed),
+    ("cursor-only", ".cursor/mcp.json", headed),
+    ("custom-browser", ".mcp.json", custom),
+):
+    root = fixture / name
+    (root / ".cursor").mkdir(parents=True)
+    (root / ".agents").mkdir()
+    servers = {"chrome-devtools": {"command": "npx", "args": args}}
+    (root / source).write_text(json.dumps({"mcpServers": servers}))
+    defaults = {"chrome-devtools": {"command": "npx", "args": headless}}
+    subprocess.run([sys.executable, str(helper), str(root)], input=json.dumps(defaults),
+                   text=True, capture_output=True, check=True)
+    for relative in (".mcp.json", ".cursor/mcp.json", ".agents/mcp_config.json"):
+        output = json.loads((root / relative).read_text())["mcpServers"]
+        assert output["chrome-devtools"]["args"] == args, (name, relative, output)
+    for relative in (".codex/config.toml", ".grok/config.toml"):
+        output = tomllib.loads((root / relative).read_text())["mcp_servers"]
+        assert output["chrome-devtools"]["args"] == args, (name, relative, output)
+PY
 python3 - "$ROOT" "$TMP_DIR/private headers" <<'PY'
 import json
 from pathlib import Path

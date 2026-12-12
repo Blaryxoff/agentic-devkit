@@ -316,7 +316,7 @@ for cmd in coder-gate.sh comment-gate.sh dev-server-gate.sh peer-cli-gate.sh del
   [ "$n" = "$want" ] || fail "expected $want $cmd entries in Cursor hooks after three installs, found $n"
 done
 assert_contains "$cursor_home/hooks.json" 'custom-cursor-prompt-hook'
-for event in UserPromptSubmit PreToolUse SessionStart; do
+for event in UserPromptSubmit PreToolUse SessionStart Stop SessionEnd; do
   n=$(jq --arg e "$event" '[.hooks[$e][]?.hooks[]? | select(.command | test("devkit"))] | length' \
     "$claude_home/settings.json")
   dupes=$(jq --arg e "$event" '[.hooks[$e][]?.hooks[]?.command | select(test("devkit"))] | length - (unique | length)' \
@@ -324,6 +324,16 @@ for event in UserPromptSubmit PreToolUse SessionStart; do
   [ "$n" -gt 0 ] || fail "no devkit $event hook in settings.json"
   [ "$dupes" = "0" ] || fail "three installs left $dupes duplicate devkit $event hook(s)"
 done
+python3 - "$codex_home/config.toml" <<'PY'
+from pathlib import Path
+import sys
+import tomllib
+
+hooks = tomllib.loads(Path(sys.argv[1]).read_text())["hooks"]
+for event in ("Stop", "Interrupt", "SessionEnd"):
+    commands = [hook["command"] for group in hooks[event] for hook in group["hooks"]]
+    assert sum("browser-cleanup.py" in command for command in commands) == 1, event
+PY
 
 project="$TMP_DIR/project"
 mkdir -p "$project/.devkit" "$project/.codex/skills/custom-skill" "$project/.cursor/skills/custom-skill"
@@ -502,7 +512,7 @@ with tempfile.TemporaryDirectory() as temporary:
         "CODEX_LEGACY_HOOKS_FILE": str(Path(temporary) / "hooks.json"),
         "CODEX_DEVKIT_HOME": str(root),
         **{f"CODEX_{name}_CMD": "test-command" for name in (
-            "CODER_GATE", "COMMENT_GATE", "PEER_CLI_GATE", "SERVER_GATE", "DELIVERY_GATE", "FEEDBACK",
+            "CODER_GATE", "COMMENT_GATE", "PEER_CLI_GATE", "SERVER_GATE", "DELIVERY_GATE", "FEEDBACK", "BROWSER_CLEANUP",
         )},
     }
     with patch.dict(os.environ, environment), redirect_stdout(io.StringIO()):

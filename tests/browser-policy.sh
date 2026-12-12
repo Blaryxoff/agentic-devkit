@@ -10,6 +10,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 root = Path(sys.argv[1])
 helper = root / "bin/devkit-browser-policy"
@@ -75,4 +76,50 @@ with tempfile.TemporaryDirectory() as directory:
     assert not list(fresh.iterdir())
 
 print("browser policy tests passed")
+
+cleanup = runpy.run_path(str(root / "plugins/core/hooks/browser-cleanup.py"))
+process = cleanup["Process"]
+owned_browser = cleanup["owned_browser"]
+temp = Path("/tmp")
+profile = " --user-data-dir=/tmp/puppeteer_dev_chrome_profile-a1b2c3"
+chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --remote-debugging-pipe"
+processes = {
+    10: process(10, 1, "owner start", "codex --no-daemon -p work"),
+    11: process(11, 10, "hook start", "python3 browser-cleanup.py"),
+    12: process(12, 10, "launcher start", "npm exec chrome-devtools-mcp@latest --isolated"),
+    13: process(13, 12, "mcp start", "chrome-devtools-mcp"),
+    14: process(14, 13, "browser start", chrome + profile + " about:blank"),
+    15: process(15, 14, "helper start", chrome + profile + " --type=renderer"),
+    16: process(16, 1, "user browser start", chrome),
+    20: process(20, 1, "peer start", "grok"),
+    21: process(21, 20, "peer launcher start", "npm exec chrome-devtools-mcp@latest --headless --isolated"),
+    22: process(22, 21, "peer mcp start", "chrome-devtools-mcp"),
+    23: process(23, 22, "peer browser start", chrome + profile.replace("a1b2c3", "d4e5f6")),
+}
+assert owned_browser(processes, 11, temp)[-1].pid == 14
+for owner in ("claude", "grok", "codex exec"):
+    variant = processes | {10: processes[10]._replace(command=owner)}
+    assert owned_browser(variant, 11, temp)[-1].pid == 14
+for variant in (
+    processes | {10: processes[10]._replace(command="codex app-server --no-daemon")},
+    processes | {10: processes[10]._replace(command="codex")},
+    processes | {12: processes[12]._replace(command="npm exec chrome-devtools-mcp@latest --isolated --browserUrl=custom")},
+    processes | {14: processes[14]._replace(command=chrome + " --user-data-dir=/tmp/persistent-profile")},
+    processes | {17: process(17, 10, "other launch start", processes[12].command)},
+    {pid: p for pid, p in processes.items() if pid != 14},
+):
+    assert owned_browser(variant, 11, temp) is None
+
+action = cleanup["cleanup"]
+changed = processes | {14: processes[14]._replace(started="reused PID")}
+for snapshots, expected in (([processes, processes], 1), ([processes, changed], 0)):
+    with patch.dict(action.__globals__, {"process_table": lambda: snapshots.pop(0)}), \
+        patch("os.getpid", return_value=11), patch("tempfile.gettempdir", return_value=str(temp)), \
+        patch("subprocess.check_output", return_value=chrome.split(" --")[0]), patch("os.kill") as kill:
+        action()
+    assert kill.call_count == expected
+    if expected:
+        kill.assert_called_once_with(14, cleanup["signal"].SIGTERM)
+
+print("browser cleanup ownership tests passed")
 PY
