@@ -43,6 +43,11 @@ Avoid `git commit --amend`. Use `--amend` only when ALL of these hold:
 - After any hook runs, inspect `git show --name-status --format= HEAD` and `git status --short`. Hooks can modify or stage files; never discard, unstage, or absorb unexpected paths without inspecting them.
 - Limit commit-phase commands to git commands and use their output for inspection; conduct code exploration before the commit phase.
 - Do not push to the remote unless the user explicitly asks.
+- Before preparing a staging-only delivery, identify the project's staging integration ref and the refs that trigger
+  production builds or releases. Use the documented staging path and limit remote writes to the refs it requires.
+  A source branch based on the release branch can preserve the required ancestry without updating the remote release
+  branch. If staging requires a push that also triggers production work, state the side effect and get authorization
+  for that push before proceeding.
 - After the session's own required local checks pass and its delivery is authorized, discover possible same-host peers
   through read-only session inventory and recent task output. Before sending any message, verify that each recipient is
   currently preparing an authorized push to the same repository and Git target under the same publishing account, with
